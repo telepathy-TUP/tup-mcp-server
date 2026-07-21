@@ -151,5 +151,7 @@ async def clear_session(session_id: str):
 
 
 if __name__ == "__main__":
+    import os
     import uvicorn
-    uvicorn.run("relay:app", host="localhost", port=8000, reload=True)
+    port = int(os.getenv("PORT", "8001"))
+    uvicorn.run("relay:app", host="127.0.0.1", port=port, reload=True)
