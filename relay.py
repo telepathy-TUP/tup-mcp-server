@@ -67,6 +67,16 @@ def get_session_queue(session_id: str, role: str) -> asyncio.Queue:
     return SESSIONS[session_id][role]
 
 
+@app.get("/")
+def root():
+    return {
+        "name": "TUP Stateless Streamable HTTP Relay",
+        "status": "running",
+        "health_check": "/health",
+        "api_docs": "/docs"
+    }
+
+
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
