@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "tup-mcp-server": {
+      "command": "python",
+      "args": [
+        "path/to/tup-mcp-server/mcp_server.py"
+      ],
+      "env": {
+        "TUP_RELAY_URL": "http://localhost:8000"
+      }
+    }
+  }
+}
