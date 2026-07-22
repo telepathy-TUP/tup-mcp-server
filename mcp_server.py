@@ -18,8 +18,8 @@ import httpx
 import numpy as np
 from mcp.server.fastmcp import FastMCP
 
-# Setup logger
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+# Setup logger to stderr to keep stdout clean for MCP JSON-RPC
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", stream=sys.stderr)
 logger = logging.getLogger("tup-mcp-server")
 
 # Open Core: Dynamic Fallback mechanism
