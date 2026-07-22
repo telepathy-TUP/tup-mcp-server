@@ -33,7 +33,7 @@ except ImportError:
     logger.info("Proprietary TUP Core not found. Using Open-Source TUP Fallback Core.")
 
 # State initialization
-mcp = FastMCP("tup-mcp-server")
+mcp = FastMCP("tup-mcp-server", host="127.0.0.1", port=8002)
 
 SESSION_CONFIGS = {}            # session_id -> dict(relay_url, role, partner_role)
 STREAM_TASKS = {}               # session_id -> asyncio.Task
@@ -266,7 +266,18 @@ async def tup_transition_state(session_id: str, new_state_hex: str, transition_s
 
 
 def main():
-    mcp.run()
+    import argparse
+    parser = argparse.ArgumentParser(description="TUP MCP Server")
+    parser.add_argument("--transport", choices=["stdio", "sse"], default="stdio", help="MCP Transport mode (stdio or sse)")
+    parser.add_argument("--port", type=int, default=8002, help="Port for SSE mode")
+    args = parser.parse_args()
+
+    if args.transport == "sse":
+        mcp.settings.port = args.port
+        mcp.settings.host = "127.0.0.1"
+        mcp.run(transport="sse")
+    else:
+        mcp.run(transport="stdio")
 
 
 if __name__ == "__main__":
