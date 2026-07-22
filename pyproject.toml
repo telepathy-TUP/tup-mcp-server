@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "MCP Server for Telepathy Universal Protocol (TUP) with Open Core fallback"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
 authors = [
     {name = "Telepathy TUP Team"}
 ]
@@ -19,6 +19,9 @@ dependencies = [
     "uvicorn>=0.22.0",
     "httpx>=0.24.0"
 ]
+
+[tool.setuptools]
+py-modules = ["mcp_server", "relay", "tup_core_fallback"]
 
 [project.optional-dependencies]
 dev = [
