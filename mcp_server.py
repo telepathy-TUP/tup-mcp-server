@@ -56,8 +56,9 @@ async def listen_to_relay_stream(relay_url: str, session_id: str, role: str):
             # We use an infinite timeout for the stream request
             async with httpx.AsyncClient(timeout=None) as client:
                 async with client.stream("GET", stream_url, params=params) as response:
-                    if response.status_code != 200:
-                        logger.error(f"Relay stream returned status code {response.status_code}. Retrying in {retry_delay}s...")
+                    content_type = response.headers.get("content-type", "")
+                    if response.status_code != 200 or "x-ndjson" not in content_type and "event-stream" not in content_type:
+                        logger.error(f"Relay URL {relay_url} returned invalid status {response.status_code} or Content-Type '{content_type}'. Ensure relay.py is running on http://localhost:8001. Retrying in {retry_delay}s...")
                         await asyncio.sleep(retry_delay)
                         retry_delay = min(retry_delay * 2, 30.0)
                         continue
