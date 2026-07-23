@@ -11,6 +11,7 @@ import asyncio
 from collections import defaultdict
 import json
 import logging
+import secrets
 from urllib.parse import urlparse
 from fastapi import FastAPI, Request, Response, status, HTTPException
 from fastapi.responses import StreamingResponse
@@ -58,13 +59,22 @@ async def dns_rebinding_protection(request: Request, call_next):
 SESSIONS = defaultdict(dict)
 SESSION_LOCK = asyncio.Lock()
 
+# Token registry: SESSION_TOKENS[session_id][role] = token_hex
+SESSION_TOKENS = defaultdict(dict)
+
 def get_session_queue(session_id: str, role: str) -> asyncio.Queue:
     """
-    Retrieves or initializes the queue for a given session and role.
+    Retrieves the queue for a registered session role.
+    Raises KeyError if the role is not registered.
     """
     if role not in SESSIONS[session_id]:
-        SESSIONS[session_id][role] = asyncio.Queue()
+        raise KeyError(f"Role '{role}' is not registered in session '{session_id}'")
     return SESSIONS[session_id][role]
+
+
+def _validate_session_token(session_id: str, role: str, token: str) -> bool:
+    """Validates that the provided token matches the registered role."""
+    return SESSION_TOKENS.get(session_id, {}).get(role) == token
 
 
 @app.get("/")
@@ -82,11 +92,33 @@ def health_check():
     return {"status": "healthy"}
 
 
+@app.post("/session/{session_id}/register")
+async def register_role(session_id: str, role: str):
+    """
+    Registers a role in a session and returns a session token.
+    Only registered roles can send or receive intents.
+    """
+    async with SESSION_LOCK:
+        token = secrets.token_hex(16)
+        SESSION_TOKENS[session_id][role] = token
+        # Initialize the queue for this role
+        if role not in SESSIONS[session_id]:
+            SESSIONS[session_id][role] = asyncio.Queue()
+    return {"session_token": token, "role": role, "session_id": session_id}
+
+
 @app.post("/session/{session_id}/send")
-async def send_intent(session_id: str, request: Request, sender_role: str, receiver_role: str):
+async def send_intent(session_id: str, request: Request, sender_role: str, receiver_role: str, session_token: str):
     """
     Receives an intent from a sender and enqueues it for the receiver.
     """
+    # Validate sender token
+    if not _validate_session_token(session_id, sender_role, session_token):
+        raise HTTPException(status_code=403, detail="Forbidden: Invalid or missing session token.")
+    
+    # Validate receiver is registered
+    if receiver_role not in SESSION_TOKENS.get(session_id, {}):
+        raise HTTPException(status_code=404, detail=f"Receiver role '{receiver_role}' is not registered in session '{session_id}'.")
     try:
         intent_data = await request.json()
     except Exception as e:
@@ -102,10 +134,13 @@ async def send_intent(session_id: str, request: Request, sender_role: str, recei
 
 
 @app.get("/session/{session_id}/stream")
-async def stream_intents(session_id: str, role: str):
+async def stream_intents(session_id: str, role: str, session_token: str):
     """
     Establishes a Streamable HTTP chunked response yielding intents for the given role.
     """
+    # Validate token
+    if not _validate_session_token(session_id, role, session_token):
+        raise HTTPException(status_code=403, detail="Forbidden: Invalid or missing session token.")
     logger.info(f"Session {session_id}: client connected to stream as role '{role}'")
 
     async def event_generator():
@@ -155,6 +190,7 @@ async def clear_session(session_id: str):
     async with SESSION_LOCK:
         if session_id in SESSIONS:
             del SESSIONS[session_id]
+            SESSION_TOKENS.pop(session_id, None)
             logger.info(f"Session {session_id} state cleared.")
             return {"status": "cleared", "session_id": session_id}
         raise HTTPException(status_code=404, detail="Session not found")
