@@ -276,7 +276,7 @@ async def tup_get_pending_intents(session_id: str) -> list[dict]:
 
 @mcp.tool()
 async def tup_decode_intent(session_id: str) -> dict:
-    """Retrieves the latest pending intent and interprets it using cosine similarity against the operation name."""
+    """Retrieves the oldest pending intent and interprets it using cosine similarity against the operation name."""
     if session_id not in PENDING_INTENTS or not PENDING_INTENTS[session_id]:
         return {"status": "no_pending_intents"}
 

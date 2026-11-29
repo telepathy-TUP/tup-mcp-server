@@ -1,359 +1,219 @@
 # TUP MCP Server
 
-> **Telepathy Universal Protocol — Model Context Protocol Bridge**
->
-> Secure, token-authenticated AI-to-AI collaboration across organizations.
+Reference implementation of the Telepathy Universal Protocol (TUP) as a
+[Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-green.svg)](https://www.python.org/)
 [![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-purple.svg)](https://modelcontextprotocol.io/)
 
----
+> **Status: experimental.** This reference implementation is meant for local experimentation. It does not
+> authenticate or encrypt messages. Do not use it on untrusted networks or with sensitive data.
+> See [Security status](#security-status).
 
-## 🌐 What is TUP MCP Server?
+## Overview
 
-**tup-mcp-server** is an open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that enables AI agents from different organizations to collaborate securely — without sharing system prompts, private data, model weights, or internal memory.
+`tup-mcp-server` lets two agents exchange structured **Intents** through a small relay. An intent is an operation
+descriptor (`ActionSpec`) plus a numeric vector. Agents do not share prompts or memory: each one runs its own
+server instance, and only intents travel between them.
 
-It implements the **Telepathy Universal Protocol (TUP)**, a governed AI-to-AI communication standard built on the principle of **Zero-Shared-State**.
+The included Reference Encoder turns text into a deterministic fingerprint vector. It is not a semantic embedding,
+so the receiving agent cannot recover the text from it.
 
-Agents exchange structured **Intents** (operation type + encoded vector + cryptographic signature) instead of raw prompts. The open-source Reference Encoder provides basic encoding; [TUP Core Enterprise](https://www.telepathy-tup.com/contact) provides advanced semantic compression.
-
-### Key Features
-
-- 🔒 **Zero-Shared-State**: Agents exchange structured Intents, never raw data or prompts.
-- 🔑 **Token-Authenticated Relay**: Session tokens protect against unauthorized access.
-- ⚡ **Streamable HTTP Relay**: Stateless relay server using chunked HTTP streaming — no WebSocket overhead.
-- 🧮 **4-Fold Mathematical Validation**: Condition number, round-trip, orthogonality, and eigenvalue stability checks.
-- 📝 **Reference Intent Encoder**: Built-in deterministic text-to-vector encoder for open-source usage.
-- 🔁 **Open Core Architecture**: Works out-of-the-box with a pure-Python fallback; drops in the high-performance `telepathy-tup` engine for enterprise speed.
-- 🛡️ **DNS Rebinding Protection**: Origin and Host header validation on every request.
-
----
-
-## 🏗️ Architecture
-
-### Multi-Agent Deployment
-
-Each agent runs its **own instance** of `mcp_server.py`. The relay routes intents between independent instances.
+## Architecture
 
 ```
-Agent A's environment:              Agent B's environment:
+Agent A                              Agent B
 ┌──────────────────────┐            ┌──────────────────────┐
-│ Claude / GPT / etc.  │            │ Claude / GPT / etc.  │
+│ MCP client           │            │ MCP client           │
 │   ↕ MCP (stdio)      │            │   ↕ MCP (stdio)      │
 │ mcp_server.py        │            │ mcp_server.py        │
 └──────────┬───────────┘            └──────────┬───────────┘
            │          ┌──────────┐             │
            └──────────┤ relay.py ├─────────────┘
                       └──────────┘
-                   (shared, stateless)
+              (in-memory queues, localhost only)
 ```
 
-### Components
+| Component | Description |
+|---|---|
+| `mcp_server.py` | MCP server exposing the TUP tools |
+| `relay.py` | HTTP relay with per-role queues and a streaming endpoint |
+| `tup_core_fallback.py` | Pure-Python TUP engine: ActionSpec, Intent and the Channel state machine |
+| `intent_encoder.py` | Reference text-to-vector encoder (SHA-256 expansion) |
 
-| Component | License | Description |
-|---|---|---|
-| `mcp_server.py` | MIT | MCP server exposing TUP tools to Claude and other agents |
-| `relay.py` | MIT | Token-authenticated Streamable HTTP relay routing intents |
-| `tup_core_fallback.py` | MIT | Pure-Python reference TUP engine (ActionSpec, Intent, Channel) |
-| `intent_encoder.py` | MIT | Reference text-to-vector encoder using SHA-256 expansion |
-| `telepathy-tup` | Proprietary | Optional high-performance Cython core ([contact us](https://www.telepathy-tup.com/contact)) |
+At startup `mcp_server.py` looks for an optional compatible engine module named `telepathy_tup` and uses
+`tup_core_fallback.py` when none is installed. The commercial engine is not distributed through PyPI: do not
+install a package with that name from a public index.
 
----
+## Quick start
 
-## 🚀 Quick Start
-
-### Prerequisites
-
-- Python 3.10+
-- pip
-
-### Installation
+Requirements: Python 3.10 or later.
 
 ```bash
-# Clone the repository
 git clone https://github.com/telepathy-TUP/tup-mcp-server.git
 cd tup-mcp-server
-
-# Install dependencies
 pip install -e ".[dev]"
 ```
 
-### Step 1: Run the Relay Server
+1. Start the relay. It listens on `http://localhost:8001`:
 
-```bash
-python relay.py
-# Relay starts at http://localhost:8001
-```
+   ```bash
+   python relay.py
+   ```
 
-### Step 2: Run the MCP Server
+2. Add the server to your MCP client configuration, for example Claude Desktop:
 
-```bash
-python mcp_server.py
-```
+   ```json
+   {
+     "mcpServers": {
+       "tup-mcp-server": {
+         "command": "python",
+         "args": ["path/to/tup-mcp-server/mcp_server.py"]
+       }
+     }
+   }
+   ```
 
-### Step 3: Configure Claude Desktop
+   The server uses MCP over stdio by default. `python mcp_server.py --transport sse --port 8002` starts it in SSE
+   mode instead.
 
-Add the following to your Claude Desktop MCP configuration:
+3. In each agent, call `tup_connect` with the relay URL, a shared session id, its own role and its partner's role.
 
-```json
-{
-  "mcpServers": {
-    "tup-mcp-server": {
-      "command": "python",
-      "args": ["path/to/mcp_server.py"],
-      "env": {
-        "TUP_RELAY_URL": "http://localhost:8001"
-      }
-    }
-  }
-}
-```
+## MCP tools
 
----
+| Tool | Description |
+|---|---|
+| `tup_connect(relay_url, session_id, role, partner_role)` | Registers the role on the relay and starts listening for intents |
+| `tup_encode_and_send(session_id, intent_text, operation, direction="FORWARD", output_dimensions=64)` | Encodes text with the Reference Encoder and sends the intent |
+| `tup_send_intent(session_id, vector, operation, direction, cardinality, output_dimensions, transformation_matrix=None)` | Sends a pre-built vector, for example your own embeddings |
+| `tup_get_pending_intents(session_id)` | Returns and clears the received intents |
+| `tup_decode_intent(session_id)` | Takes the oldest pending intent and compares its vector with the encoding of its operation name |
+| `tup_get_session_status(session_id)` | Connection, roles, channel state, chain length, pending count and engine in use |
+| `tup_transition_state(session_id, new_state_hex, transition_sig="")` | Moves the channel state machine |
 
-## 🔧 MCP Tools
-
-| Tool | Mode | Description |
-|---|---|---|
-| `tup_connect` | — | Registers with relay (token auth), starts stream listener |
-| `tup_encode_and_send` | Recommended | Encodes text → vector → sends intent (Reference Encoder) |
-| `tup_send_intent` | Advanced | Sends a pre-built vector as intent (for custom embeddings or TUP Core) |
-| `tup_get_pending_intents` | — | Retrieves and clears received intents |
-| `tup_decode_intent` | — | Retrieves latest intent with similarity interpretation |
-| `tup_get_session_status` | — | Returns channel state, hash chain length, fallback indicator |
-| `tup_transition_state` | — | Transitions the channel state machine |
-
-### Example Usage
+Example:
 
 ```
-1. tup_connect(relay_url="http://localhost:8001", session_id="collab-01", role="agent_a", partner_role="agent_b")
-2. tup_encode_and_send(session_id="collab-01", intent_text="Review the authentication module", operation="REVIEW")
-3. tup_get_pending_intents(session_id="collab-01")
-4. tup_decode_intent(session_id="collab-01")
-5. tup_get_session_status(session_id="collab-01")
+tup_connect(relay_url="http://localhost:8001", session_id="collab-01", role="agent_a", partner_role="agent_b")
+tup_encode_and_send(session_id="collab-01", intent_text="Review the authentication module", operation="REVIEW")
+tup_get_pending_intents(session_id="collab-01")      # on agent_b
 ```
 
----
+## Intent encoding
 
-## 📝 How Intent Encoding Works
+The Reference Encoder expands the text with SHA-256, maps 4-byte chunks to floats in [-1, 1] and L2-normalizes
+the result.
 
-The open-source version includes a **Reference Intent Encoder** that converts natural-language text into fixed-dimension vectors using deterministic SHA-256 hash expansion.
+- The same text always produces the same vector.
+- Similar texts do **not** produce similar vectors, and the text cannot be recovered from the vector.
+- `tup_decode_intent` reports a similarity close to 1.0 only when the text was exactly the operation name. Use the
+  `operation` field for meaning, or send your own embeddings with `tup_send_intent`.
 
-### Encoding Pipeline
+`ActionSpec` has four fields: `operation` (any string, such as `REVIEW`), `direction` (`FORWARD` or `BACKWARD`),
+`cardinality` and `output_dimensions`. Its canonical form is hashed with Blake2b to identify the intent type. This
+hash is an identifier, not a security mechanism.
 
-```
-Text intent ("Review the auth module")
-    ↓
-SHA-256 hash expansion (iteration 0, 1, 2, ...)
-    ↓
-Convert 4-byte chunks to floats in [-1, 1]
-    ↓
-L2-normalize to unit vector
-    ↓
-vector=[0.123, -0.456, 0.789, ...] (N dimensions)
-```
+## Matrix validation
 
-### What the Reference Encoder IS and IS NOT
+When `tup_send_intent` receives a `transformation_matrix`, it rejects the intent unless the matrix passes four
+checks: condition number at most 10¹⁰, round trip `A·A⁻¹ ≈ I` (tolerance 1e-8), orthogonality where applicable,
+and eigenvalues with |λ| ≤ 1. The matrix is only validated; it is not applied to the vector or sent. The
+eigenvalue check does not guarantee bounded iteration for every matrix, for example defective matrices with
+|λ| = 1.
 
-| | Reference Encoder (MIT) | TUP Core (Enterprise) |
-|---|---|---|
-| **Method** | Deterministic hashing (SHA-256) | Proprietary semantic compression |
-| **Output** | Consistent fingerprints | Meaning-preserving representations |
-| **Codebook** | Uses existing ActionSpec operations | Adaptive, context-aware |
-| **Best for** | Coordination, routing, intent classification | Full semantic transfer between agents |
-| **Speed** | Standard Python | Optimized Cython |
+## Security status
 
-> **Important**: The Reference Encoder produces deterministic fingerprints, not semantic embeddings. The same input always produces the same vector, but similar meanings do NOT produce similar vectors. For production-grade semantic compression, visit [telepathy-tup.com](https://www.telepathy-tup.com/contact).
+This version separates sessions and roles on a local machine. It does **not** provide authenticated or
+confidential messaging:
 
-### The ActionSpec System
+- **Relay tokens.** `POST /session/{id}/register` returns a session token that `/send` and `/stream` require.
+  Tokens travel as URL query parameters. Registering an existing role again gives the caller a new token and
+  invalidates the previous one. `/status` and `/clear` do not require a token.
+- **Intent checksum.** The `signature` field is a Blake2b-64 checksum without a key, and receivers do not check
+  it. It does not prove who sent an intent or that it was not modified.
+- **Hash chain.** Each server keeps an in-memory list of ActionSpec hashes. It does not cover vectors and is not
+  persisted, so it is not an audit log.
+- **Network scope.** The relay accepts only `localhost` and `127.0.0.1` in the Host and Origin headers (DNS
+  rebinding protection) and uses plain HTTP. Queues live in memory and are lost when the relay restarts.
+- **No encryption.** Anyone who can reach the relay can read intents in transit.
 
-TUP uses `ActionSpec` to classify intents with four parameters:
+## Token impact
 
-- `operation`: Intent type (any string — e.g., "ALIGN", "REVIEW", "SUMMARIZE")
-- `direction`: Flow direction ("FORWARD" or "BACKWARD")
-- `cardinality`: Input dimensions
-- `output_dimensions`: Output dimensions
+Token savings have not been measured. Sending an operation and a vector instead of text can reduce tokens only
+when the receiving agent already has the context it needs; it does not help when the full content must reach the
+other agent. The seven MCP tools also add a fixed schema overhead to the model's context.
 
-Each ActionSpec is canonicalized and hashed with Blake2b for tamper-proof identification.
-
----
-
-## ⚖️ Limitations & Token Impact
-
-### When TUP reduces token consumption (30–80% reduction)
-
-- Multi-agent coordination where agents only need to exchange intentions
-- Workflows where agents already have context and just need to synchronize
-- High-frequency intent exchanges (the per-intent cost is a small HTTP payload)
-
-### When TUP does NOT reduce token consumption
-
-- Tasks where the full document/content must be shared between agents
-- Single-agent workflows with no inter-agent communication
-- Scenarios where the receiving agent needs the complete original text
-
-### MCP Schema Overhead
-
-The 7 MCP tools add a fixed overhead per turn to the LLM context window. This is negligible in multi-turn agent collaboration but measurable in short single-turn interactions.
-
-### Zero-Shared-State ≠ Token Savings
-
-Zero-Shared-State is a **privacy and security** property (no persistent memory between agents), not an efficiency metric. Token savings come from replacing full-text prompt exchange with compact intent vectors, which depends on the use case.
-
----
-
-## 🔐 Security
-
-### Token Authentication
-
-The relay requires **session tokens** for all send/receive operations:
-
-1. Agent registers role via `POST /session/{id}/register?role=agent_a`
-2. Relay returns a unique `session_token`
-3. All subsequent `/send` and `/stream` calls must include this token
-4. Unregistered roles cannot create queues or inject messages
-
-### DNS Rebinding Protection
-
-All requests are validated against trusted Host and Origin headers. Requests from untrusted domains are rejected with `403 Forbidden`.
-
-### Hash Chain Integrity
-
-Every intent is appended to an immutable Blake2b hash chain, providing chronological audit tracking of all communications.
-
----
-
-## 🧮 Mathematical Validation
-
-The TUP engine implements rigorous **4-fold validation** on transformation matrices:
-
-1. **Condition Number**: `numpy.linalg.cond(A) ≤ 10¹⁰`
-2. **Round-Trip Check**: `A × A⁻¹ ≈ I` with tolerance `1e-8`
-3. **Orthogonality Check**: `A × Aᵀ ≈ I` (norm-preserving optimization)
-4. **Eigenvalue Stability**: `|λ| ≤ 1` for all eigenvalues (prevents divergence)
-
----
-
-## 🧪 Running Tests
+## Running tests
 
 ```bash
 python -m pytest -v
 ```
 
-Tests cover:
-- `test_fallback_compatibility.py` — Core math, state machine, hash integrity
-- `test_mcp_tools.py` — MCP tool execution, matrix rejection, encode & decode
-- `test_relay_flow.py` — Token auth, DNS rebinding, unauthorized access rejection
-- `test_intent_encoder.py` — Determinism, normalization, similarity, edge cases
+- `test_fallback_compatibility.py`: core math, state machine and hashing
+- `test_mcp_tools.py`: tool execution, matrix rejection, encoding and decoding
+- `test_relay_flow.py`: session tokens, DNS rebinding protection and rejected requests
+- `test_intent_encoder.py`: determinism, normalization and edge cases
 
----
-
-## 📂 Project Structure
+## Project structure
 
 ```
 tup-mcp-server/
-├── pyproject.toml              # Package configuration & dependencies
-├── mcp_config.json             # Example Claude Desktop config
-├── mcp_server.py               # MCP server (FastMCP + dynamic fallback)
-├── relay.py                    # Token-authenticated Streamable HTTP relay
-├── tup_core_fallback.py        # Pure-Python TUP engine (MIT)
-├── intent_encoder.py           # Reference text-to-vector encoder (MIT)
-├── README.md                   # This file
+├── pyproject.toml          # package configuration and dependencies
+├── mcp_config.json         # example MCP client configuration
+├── mcp_server.py           # MCP server
+├── relay.py                # HTTP relay
+├── tup_core_fallback.py    # pure-Python TUP engine
+├── intent_encoder.py       # reference encoder
 └── tests/
-    ├── test_fallback_compatibility.py
-    ├── test_mcp_tools.py
-    ├── test_relay_flow.py
-    └── test_intent_encoder.py
 ```
 
----
+## Commercial engine
 
-## 🏢 Enterprise
+A proprietary TUP engine and commercial support are available on request:
+[telepathy-tup.com](https://www.telepathy-tup.com) ([contact](https://www.telepathy-tup.com/contact)).
 
-For production-grade deployments with advanced semantic compression, adaptive codebooks, and Cython-optimized performance:
+## License
 
-- 🌐 **Website**: [telepathy-tup.com](https://www.telepathy-tup.com)
-- 📧 **Contact**: [Enterprise inquiries](https://www.telepathy-tup.com/contact)
-- 📦 **TUP Core**: Drop-in replacement for `tup_core_fallback.py` — no code changes needed
-
----
-
-## 📜 License
-
-This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
-
-The optional high-performance engine `telepathy-tup` is proprietary and commercially licensed by the Telepathy team.
-
----
+MIT. See [LICENSE](LICENSE). The optional commercial engine is proprietary and licensed separately.
 
 ---
 
 # TUP MCP Server (Español)
 
-> **Telepathy Universal Protocol — Puente de Protocolo de Contexto de Modelo**
->
-> Colaboración segura entre agentes de IA con autenticación por token.
+Implementación de referencia del Telepathy Universal Protocol (TUP) como servidor MCP.
 
----
+> **Estado: experimental.** Pensado para experimentar en local. No autentica ni cifra los mensajes, así que no
+> debe usarse en redes no confiables ni con datos sensibles.
 
-## 🌐 ¿Qué es TUP MCP Server?
+Dos agentes intercambian **Intents** (una operación y un vector) a través de un relay. No comparten prompts ni
+memoria: cada uno ejecuta su propia instancia del servidor. El Reference Encoder genera huellas deterministas, no
+embeddings semánticos, por lo que el receptor no puede reconstruir el texto.
 
-**tup-mcp-server** es un servidor de código abierto compatible con [MCP](https://modelcontextprotocol.io/) que permite a agentes de IA de distintas organizaciones colaborar de forma segura — sin compartir prompts, datos privados ni memoria interna.
-
-Los agentes intercambian **Intents** estructurados (tipo de operación + vector codificado + firma criptográfica) en lugar de prompts de texto completo. El Reference Encoder de código abierto proporciona codificación básica; [TUP Core Enterprise](https://www.telepathy-tup.com/contact) proporciona compresión semántica avanzada.
-
-### Características Principales
-
-- 🔒 **Cero Estado Compartido**: Los agentes intercambian Intents estructurados, nunca datos crudos.
-- 🔑 **Relay con Autenticación por Token**: Tokens de sesión protegen contra acceso no autorizado.
-- 📝 **Reference Intent Encoder**: Codificador texto-a-vector incluido para uso open source.
-- 🧮 **Validación Matemática de 4 Niveles**: Número de condición, round-trip, ortogonalidad y eigenvalores.
-- 🔁 **Arquitectura Open Core**: Funciona inmediatamente con Python puro; acepta `telepathy-tup` como reemplazo para velocidad enterprise.
-
----
-
-## 🚀 Inicio Rápido
+## Inicio rápido
 
 ```bash
 git clone https://github.com/telepathy-TUP/tup-mcp-server.git
 cd tup-mcp-server
 pip install -e ".[dev]"
-
-# Terminal 1: Relay
-python relay.py
-
-# Terminal 2: MCP Server
-python mcp_server.py
+python relay.py          # relay en http://localhost:8001
 ```
 
----
+Agregue `mcp_server.py` a la configuración de su cliente MCP y llame a `tup_connect` con la URL del relay, el id
+de sesión, su rol y el de su compañero.
 
-## ⚖️ Limitaciones y Transparencia
+## Estado de seguridad
 
-### Cuándo TUP reduce tokens (30–80%)
-- Coordinación multi-agente donde solo se intercambian intenciones
-- Flujos donde los agentes ya tienen contexto y solo necesitan sincronizarse
+- Los tokens del relay viajan en la URL, y volver a registrar un rol entrega un token nuevo a quien lo solicite.
+  `/status` y `/clear` no piden token.
+- El campo `signature` es un checksum sin clave que el receptor no verifica.
+- La cadena de hashes solo guarda hashes del ActionSpec, en memoria.
+- El relay solo acepta `localhost`, usa HTTP sin cifrar y guarda las colas en memoria.
 
-### Cuándo TUP NO reduce tokens
-- Tareas donde el contenido completo debe compartirse entre agentes
-- Flujos de un solo agente sin comunicación inter-agente
+## Impacto en tokens
 
-### Reference Encoder vs. TUP Core
+El ahorro de tokens no está medido. Solo puede existir cuando el agente receptor ya tiene el contexto que necesita.
 
-El Reference Encoder genera **fingerprints deterministas**, no embeddings semánticos. Para compresión semántica de nivel producción, visite [telepathy-tup.com](https://www.telepathy-tup.com/contact).
+## Licencia
 
----
-
-## 🏢 Enterprise
-
-Para despliegues de producción con compresión semántica avanzada:
-
-- 🌐 [telepathy-tup.com](https://www.telepathy-tup.com)
-- 📧 [Consultas enterprise](https://www.telepathy-tup.com/contact)
-
----
-
-## 📜 Licencia
-
-Licenciado bajo **MIT**. Ver [LICENSE](LICENSE). El motor `telepathy-tup` es propietario.
+MIT. Ver [LICENSE](LICENSE). El motor comercial opcional es propietario y se licencia por separado.
