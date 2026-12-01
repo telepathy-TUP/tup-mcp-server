@@ -5,8 +5,8 @@ The security core of TUP: Ed25519-signed messages checked against keys pinned pe
 whose records are signed.
 
 It was extracted from the private engine tup-telepathy 3.0.0 so that TUP-MCP no longer needs that engine.
-The bytes it signs and writes are the same: [spec/FORMAT.md](../spec/FORMAT.md) describes them, and the
-tests check them against the vectors in [spec/vectors.json](../spec/vectors.json) and, where the engine is
+The bytes it signs and writes are the same: [spec/FORMAT.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md) describes them, and the
+tests check them against the vectors in [spec/vectors.json](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/vectors.json) and, where the engine is
 installed, against the engine itself.
 
 **Status:** version 0.1.0, not on PyPI. Install it from this folder. Licensed under Apache-2.0.
@@ -119,7 +119,7 @@ apply.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2025-2026 Zhofri Guaman.
+Apache-2.0. See [LICENSE](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/tup-trust/LICENSE) and [NOTICE](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/tup-trust/NOTICE). Copyright 2025-2026 Zhofri Guaman.
 
 ---
 
@@ -128,7 +128,7 @@ Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2025-2026 Zho
 tup-trust es el núcleo de seguridad de TUP: mensajes firmados con Ed25519 y verificados contra claves fijadas
 por emisor, anti-replay (nonce y ventana de tiempo, guardados en disco), revocación y rotación de claves, y un
 registro de auditoría encadenado con SHA-256 y firmado. Sale del motor privado tup-telepathy 3.0.0 con los
-mismos formatos (ver [spec/FORMAT.md](../spec/FORMAT.md)), para que TUP-MCP ya no dependa de ese motor.
+mismos formatos (ver [spec/FORMAT.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md)), para que TUP-MCP ya no dependa de ese motor.
 
 - Se instala desde esta carpeta con `pip install ./tup-trust`. Todavía no está en PyPI.
 - La clave privada se guarda sin cifrar. En Windows la protegen los permisos de la carpeta.

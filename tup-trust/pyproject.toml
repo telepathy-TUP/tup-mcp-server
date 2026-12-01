@@ -13,6 +13,8 @@ license = "Apache-2.0"
 authors = [{ name = "Zhofri Guaman", email = "telepathy@telepathy-tup.com" }]
 keywords = ["ed25519", "signatures", "audit-log", "hash-chain", "agents", "mcp"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -21,6 +23,14 @@ classifiers = [
     "Topic :: Security :: Cryptography",
 ]
 dependencies = ["cryptography>=41"]
+
+[project.urls]
+Homepage = "https://telepathy-tup.com"
+Source = "https://github.com/telepathy-TUP/tup-mcp-server/tree/main/tup-trust"
+Specification = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md"
+Changelog = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/CHANGELOG.md"
+Issues = "https://github.com/telepathy-TUP/tup-mcp-server/issues"
+Security = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/SECURITY.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

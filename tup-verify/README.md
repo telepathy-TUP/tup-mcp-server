@@ -1,9 +1,9 @@
 # tup-verify
 
 An independent verifier of TUP signed messages and hash-chained audit logs. It is one file,
-[tup_verify.py](tup_verify.py), and needs only the Python standard library.
+[tup_verify.py](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/tup-verify/tup_verify.py), and needs only the Python standard library.
 
-It shares no code with TUP-MCP or tup-trust: it was written from [spec/FORMAT.md](../spec/FORMAT.md). An
+It shares no code with TUP-MCP or tup-trust: it was written from [spec/FORMAT.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md). An
 auditor, a partner or a customer can check a TUP-MCP audit log without installing TUP or trusting its code.
 The tests check that both implementations give the same verdict on the same files.
 
@@ -39,7 +39,7 @@ tup-verify log audit.jsonl --key <writer's public key> --head <head saved elsewh
 | `--json` | Print the result as JSON |
 | `--backend` | Force `cryptography` or `python` |
 
-The audit log from [spec/vectors.json](../spec/vectors.json), with every option:
+The audit log from [spec/vectors.json](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/vectors.json), with every option:
 
 ```
 log: audit.jsonl
@@ -106,17 +106,17 @@ the two backends agree on 60 random signatures, and they run the vectors in spec
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Zhofri Guaman.
+Apache-2.0. See [LICENSE](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/tup-verify/LICENSE) and [NOTICE](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/tup-verify/NOTICE). Copyright 2026 Zhofri Guaman.
 
 The Ed25519 functions follow the Python illustration in RFC 8032. That code keeps the IETF Trust's
-Revised BSD License, reproduced in `tup_verify.py` and at the end of [LICENSE](LICENSE).
+Revised BSD License, reproduced in `tup_verify.py` and at the end of [LICENSE](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/tup-verify/LICENSE).
 
 ---
 
 ## Resumen en español
 
 tup-verify comprueba registros de auditoría y mensajes firmados de TUP sin instalar TUP. Es un solo archivo y
-solo usa la biblioteca estándar de Python. Se escribió a partir de [spec/FORMAT.md](../spec/FORMAT.md), sin
+solo usa la biblioteca estándar de Python. Se escribió a partir de [spec/FORMAT.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md), sin
 compartir código con TUP-MCP ni con tup-trust.
 
 - `tup-verify log audit.jsonl --key <clave del autor> --head <cabeza guardada aparte> --peers trusted_keys.json`
