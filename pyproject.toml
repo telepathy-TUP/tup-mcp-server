@@ -1,28 +1,33 @@
 [build-system]
-requires = ["setuptools>=61.0.0", "wheel"]
+# 77 or later reads the SPDX license expression below (PEP 639); older versions refuse it.
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "tup-mcp-server"
-version = "0.1.1"
-description = "MCP Server for Telepathy Universal Protocol (TUP) with Open Core fallback"
+version = "0.4.0"
+description = "MCP Server for Telepathy Universal Protocol (TUP): Ed25519-signed messages with text and files between AI agents, pinned keys, anti-replay and a signed hash-chained audit log"
 readme = "README.md"
-requires-python = ">=3.10"
-license = "MIT"
+# It also needs tup-trust, the security core in the tup-trust/ folder of this repository
+# (pip install ./tup-trust first). It is NOT listed below on purpose: it is not on PyPI yet,
+# and a dependency on that name would install whatever package someone registers under it.
+requires-python = ">=3.11"
+license = "Apache-2.0"
 authors = [
-    {name = "Telepathy TUP Team"}
+    {name = "Zhofri Guaman", email = "telepathy@telepathy-tup.com"}
 ]
 dependencies = [
-    # mcp 2.x removed mcp.server.fastmcp, which this server imports.
+    # mcp 2.x renamed FastMCP and breaks `from mcp.server.fastmcp import FastMCP`. Tested with 1.28.1.
     "mcp>=1.2,<2",
     "numpy>=1.24.0",
     "fastapi>=0.100.0",
     "uvicorn>=0.22.0",
-    "httpx>=0.24.0"
+    "httpx>=0.24.0",
+    "cryptography>=41"
 ]
 
 [tool.setuptools]
-py-modules = ["mcp_server", "relay", "tup_core_fallback", "intent_encoder"]
+py-modules = ["mcp_server", "relay", "tup_core_fallback", "intent_encoder", "tup_wire", "tup_security", "tup_messages"]
 
 [project.optional-dependencies]
 dev = [
@@ -37,3 +42,5 @@ tup-mcp-server = "mcp_server:main"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# tup-trust/ and tup-verify/ have their own suites
+testpaths = ["tests"]

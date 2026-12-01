@@ -1,5 +1,5 @@
 """
-TUP Core Fallback Reference Implementation (Open Source - MIT)
+TUP Core Fallback Reference Implementation (open source, Apache-2.0)
 Telepathy Universal Protocol (TUP)
 
 Provides pure-Python structures for ActionSpec, Intent, UniversalChannel,
@@ -118,9 +118,10 @@ class UniversalChannel:
                 remaining = self.cooldown_until - current_time
                 raise RuntimeError(f"State transition denied. Cooldown active for another {remaining:.2f}s.")
             
-            # Verify cryptographic signature in hash chain if provided
+            # Once intents were exchanged, entering SWITCHING needs an explicit confirmation.
+            # It is free text, not a cryptographic signature: nothing verifies its content.
             if self.hash_chain and not transition_sig:
-                raise RuntimeError("Cryptographic transition signature required to enter SWITCHING state.")
+                raise RuntimeError("A transition confirmation (transition_sig) is required to enter SWITCHING state.")
             
             self.state = SWITCHING
             self.last_transition_time = current_time
@@ -142,11 +143,22 @@ class UniversalChannel:
             self.state = new_state
             self.last_transition_time = current_time
 
-    def append_intent(self, intent: Intent):
+    def append_intent(self, intent: Intent, record_hash: str | None = None) -> str:
         """
-        Adds intent's hash to the hash chain, maintaining chronological audit track.
+        Appends an entry to the channel's hash chain and returns it.
+
+        record_hash: hash of the audit-log record that stores the whole signed message
+        (see tup_security). Without it, the entry is SHA-256(previous entry + canonical
+        JSON of the whole intent: action spec, vector and signature), so the chain
+        covers the vector and links each entry to the previous one.
         """
-        self.hash_chain.append(intent.intent_hash)
+        if record_hash is None:
+            prev = self.hash_chain[-1] if self.hash_chain else "GENESIS"
+            body = json.dumps(intent.to_dict(), sort_keys=True, separators=(',', ':'),
+                              allow_nan=False, default=float)
+            record_hash = hashlib.sha256((prev + body).encode('utf-8')).hexdigest()
+        self.hash_chain.append(record_hash)
+        return record_hash
 
 
 def validate_transformation_matrix(A: np.ndarray) -> bool:

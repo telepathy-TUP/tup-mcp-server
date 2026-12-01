@@ -140,3 +140,22 @@ def test_vector_alignment_loop():
     A_unstable = np.array([[2.0, 0.0], [0.0, 2.0]])
     reconstructed, success = tup_core.align_vectors(x, y, A_unstable)
     assert success is False
+
+
+def test_channel_chain_covers_vector_and_links_entries():
+    spec = tup_core.ActionSpec("ALIGN", "FORWARD", 2, 2)
+    first, second = tup_core.UniversalChannel(), tup_core.UniversalChannel()
+
+    # Same action spec, different vector: the chain entries must differ
+    h1 = first.append_intent(tup_core.Intent(spec, [0.1, 0.2], "sig"))
+    h2 = second.append_intent(tup_core.Intent(spec, [0.1, 0.3], "sig"))
+    assert h1 != h2
+    assert len(h1) == 64  # full SHA-256, not a truncated digest
+
+    # Each entry depends on the previous one: the same intent hashes differently later on
+    again = first.append_intent(tup_core.Intent(spec, [0.1, 0.2], "sig"))
+    assert again != h1
+    assert first.hash_chain == [h1, again]
+
+    # A record hash from the audit log is stored as is
+    assert first.append_intent(tup_core.Intent(spec, [0.0, 1.0]), record_hash="ab" * 32) == "ab" * 32

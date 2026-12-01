@@ -1,12 +1,9 @@
 """
-Reference Intent Encoder (Open Source - MIT)
+Reference Intent Encoder (open source, Apache-2.0)
 Telepathy Universal Protocol (TUP)
 
 Provides a basic deterministic text-to-vector encoder using SHA-256
 expansion. Suitable for intent coordination between agents.
-
-For production-grade semantic compression with higher fidelity,
-visit https://www.telepathy-tup.com/contact
 """
 
 import hashlib
@@ -24,8 +21,7 @@ class ReferenceIntentEncoder:
     the same input always produces the same vector.
     
     Note: This is NOT a semantic embedding model. It produces consistent
-    fingerprints, not meaning-preserving representations. For semantic
-    compression powered by TUP Core, visit https://www.telepathy-tup.com/contact
+    fingerprints, not meaning-preserving representations.
     """
     
     def encode(self, text: str, dimensions: int = 64) -> list[float]:
