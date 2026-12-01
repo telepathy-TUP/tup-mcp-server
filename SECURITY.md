@@ -44,8 +44,13 @@ In scope:
 Known limitations, documented in the [README](README.md), are not vulnerabilities:
 
 - The relay operator can read, drop or delay messages: they are signed, not encrypted.
-- The included relay listens only on localhost, over plain HTTP.
-- Pending messages are lost if the server restarts before the model reads them.
+- The included relay speaks plain HTTP and, by default, listens only on localhost. TLS comes from a reverse proxy
+  in front of it.
+- A message is lost if the receiving MCP server restarts before the model reads it, or if one of its files cannot
+  be downloaded. Clients of 0.4.0 and earlier also lose the messages the relay writes to a connection that
+  dropped.
+- Registering on the relay needs no token, and registrations do not expire. Limit registration per IP at the
+  proxy.
 - Whoever holds an agent's private key can rewrite that agent's audit log.
 - Deleting the last records of a log is detected only with a head saved elsewhere.
 

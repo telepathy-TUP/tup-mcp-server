@@ -1,13 +1,16 @@
 """
 Tests for the TUP relay: registration with a signed challenge bound to a key,
-bearer tokens only in the Authorization header, and the checks on every
-session endpoint. Uses httpx.ASGITransport for in-process ASGI testing.
+bearer tokens only in the Authorization header, the checks on every session
+endpoint, the per-token rate limit, keepalive lines, settings from the
+environment, and the state kept on disk across a restart. Uses
+httpx.ASGITransport for in-process ASGI testing.
 """
 
 import asyncio
 import hashlib
 import json
 import os
+import sqlite3
 
 import httpx
 import pytest
@@ -304,6 +307,74 @@ async def test_stream_of_superseded_registration_ends(client, pair):
         await asyncio.wait_for(stream.__anext__(), timeout=2)
 
 
+async def next_line_or_end(stream):
+    """The stream's next line, or None once it ended."""
+    try:
+        return await stream.__anext__()
+    except StopAsyncIteration:
+        return None
+
+
+async def test_a_new_stream_ends_the_previous_one_of_the_role(client, pair):
+    """A connection that died without the relay noticing must not take intents meant for the new one."""
+    a, b = pair
+    old = (await relay.stream_intents("s1", authorization=f"Bearer {b.token}")).body_iterator
+    waiting = asyncio.create_task(next_line_or_end(old))  # like a dead connection: waits for an intent
+    await asyncio.sleep(0.05)
+    new = (await relay.stream_intents("s1", authorization=f"Bearer {b.token}")).body_iterator  # same token
+    assert await asyncio.wait_for(waiting, timeout=2) is None  # the old stream ended, without taking anything
+
+    assert (await send(client, a, "agent_b")).status_code == 200
+    assert json.loads(await asyncio.wait_for(new.__anext__(), timeout=2))["sender_id"] == "agent_a"
+    assert relay.SESSIONS["s1"]["agent_b"].queue.empty()
+    await new.aclose()
+
+
+async def test_stream_with_acknowledgements_keeps_intents_until_confirmed(client, pair):
+    """An intent written to a connection that died is sent again on the next stream."""
+    a, b = pair
+    for nonce in ("01" * 16, "02" * 16):
+        assert (await send(client, a, "agent_b", a.message("agent_b", nonce=nonce))).status_code == 200
+    response = await relay.stream_intents("s1", authorization=f"Bearer {b.token}", ack=True)
+    assert response.headers["x-tup-ack"] == "1"
+    stream = response.body_iterator
+    first = json.loads(await asyncio.wait_for(stream.__anext__(), timeout=2))
+    second = json.loads(await asyncio.wait_for(stream.__anext__(), timeout=2))
+    assert [first["message"]["nonce"], second["message"]["nonce"]] == ["01" * 16, "02" * 16]
+    assert first["message"] == a.message("agent_b", nonce="01" * 16)  # the intent, unchanged
+    assert 0 < first["id"] < second["id"]
+    assert relay.SESSIONS["s1"]["agent_b"].queue.qsize() == 2  # sent, but not confirmed
+
+    # The connection dies before bob confirms anything: the next stream sends both again
+    again = (await relay.stream_intents("s1", authorization=f"Bearer {b.token}", ack=True)).body_iterator
+    assert json.loads(await asyncio.wait_for(again.__anext__(), timeout=2)) == first
+    assert json.loads(await asyncio.wait_for(again.__anext__(), timeout=2)) == second
+
+    r = await client.post("/session/s1/ack", params={"up_to": first["id"]}, headers=b.auth())
+    assert r.status_code == 200 and r.json() == {"pending_messages": 1}
+
+    # A stream opened after the second intent confirms it, and starts with what comes next
+    resumed = (await relay.stream_intents("s1", authorization=f"Bearer {b.token}", ack=True,
+                                          after=second["id"])).body_iterator
+    assert relay.SESSIONS["s1"]["agent_b"].queue.empty()
+    assert (await send(client, a, "agent_b", a.message("agent_b", nonce="03" * 16))).status_code == 200
+    third = json.loads(await asyncio.wait_for(resumed.__anext__(), timeout=2))
+    assert third["message"]["nonce"] == "03" * 16 and third["id"] > second["id"]
+    for ended in (stream, again, resumed):
+        await ended.aclose()
+
+
+async def test_ack_confirms_only_the_callers_own_intents(client, pair):
+    a, b = pair
+    assert (await send(client, a, "agent_b")).status_code == 200
+    assert (await send(client, b, "agent_a")).status_code == 200
+    assert (await client.post("/session/s1/ack", params={"up_to": 10**9}, headers=H)).status_code == 401
+    assert (await client.post("/session/s1/ack", params={"up_to": -1}, headers=b.auth())).status_code == 400
+    r = await client.post("/session/s1/ack", params={"up_to": 10**9}, headers=b.auth())
+    assert r.status_code == 200 and r.json() == {"pending_messages": 0}
+    assert relay.SESSIONS["s1"]["agent_a"].queue.qsize() == 1  # agent_a's intent is still there
+
+
 async def test_file_reaches_only_its_receiver_and_only_once(client, pair, blob_folder):
     a, b = pair
     c = Agent("agent_c")
@@ -380,3 +451,161 @@ async def test_clear_deletes_the_files_of_the_role(client, pair, blob_folder):
     assert (await client.post("/session/s1/clear", headers=b.auth())).status_code == 200
     assert relay.BLOBS == {}
     assert list(blob_folder.iterdir()) == []
+
+
+# ---------------------------------------------------------------- running on a network
+
+def test_server_options_come_from_the_environment(monkeypatch):
+    for name in ("TUP_RELAY_HOST", "TUP_RELAY_PORT", "PORT", "TUP_RELAY_DEV"):
+        monkeypatch.delenv(name, raising=False)
+    options = relay.server_options()
+    assert (options["host"], options["port"], options["reload"]) == ("127.0.0.1", 8765, False)
+    assert options["timeout_graceful_shutdown"] == relay.SHUTDOWN_GRACE
+
+    monkeypatch.setenv("PORT", "9000")  # what hosting platforms set
+    assert relay.server_options()["port"] == 9000
+    monkeypatch.setenv("TUP_RELAY_PORT", "9100")
+    monkeypatch.setenv("TUP_RELAY_HOST", "0.0.0.0")
+    options = relay.server_options()
+    assert (options["host"], options["port"], options["reload"]) == ("0.0.0.0", 9100, False)
+
+    monkeypatch.setenv("TUP_RELAY_DEV", "1")  # auto-reload only when asked for
+    assert relay.server_options()["reload"] is True
+    monkeypatch.setenv("TUP_RELAY_DEV", "0")
+    assert relay.server_options()["reload"] is False
+
+    for bad in ("http", "0", "70000", "-1"):
+        monkeypatch.setenv("TUP_RELAY_PORT", bad)
+        with pytest.raises(ValueError):
+            relay.server_options()
+
+
+async def test_public_host_name_must_be_allowed(client, monkeypatch):
+    # Behind a reverse proxy the Host header carries the public name: refused until allowed
+    assert (await client.get("/health", headers={"Host": "relay.example.com"})).status_code == 403
+    monkeypatch.setenv("TUP_RELAY_ALLOWED_HOSTS", " Relay.Example.com , other.example")
+    monkeypatch.setattr(relay, "ALLOWED_HOSTS", relay.default_allowed_hosts())
+    for host in ("relay.example.com", "RELAY.example.com:443", "other.example", "[::1]:8765"):
+        assert (await client.get("/health", headers={"Host": host})).status_code == 200, host
+    proxied = {"Host": "relay.example.com", "Origin": "https://relay.example.com"}
+    assert (await client.get("/health", headers=proxied)).status_code == 200
+    assert (await client.get("/health", headers={"Host": "evil.example"})).status_code == 403
+    assert (await client.get("/health", headers={**proxied, "Origin": "https://evil.example"})).status_code == 403
+
+
+async def test_rate_limit_per_token_returns_429(client, pair, monkeypatch):
+    a, b = pair
+    now = [1000.0]
+    monkeypatch.setattr(relay, "_clock", lambda: now[0])
+    monkeypatch.setattr(relay, "RATE_LIMIT", 60)  # one request per second...
+    monkeypatch.setattr(relay, "RATE_BURST", 3)   # ...in bursts of up to three
+
+    async def status_of(agent):
+        return await client.get("/session/s1/status", headers=agent.auth())
+
+    for _ in range(3):
+        assert (await status_of(a)).status_code == 200
+    limited = await status_of(a)
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "1"
+    assert (await send(client, a, "agent_b")).status_code == 429  # every endpoint counts
+    assert (await status_of(b)).status_code == 200                # each token has its own budget
+
+    now[0] += 1.0
+    assert (await status_of(a)).status_code == 200
+    assert (await status_of(a)).status_code == 429
+
+    # A new token for the same role does not refill the budget; registering is not counted
+    assert (await a.register(client, "s1")).status_code == 200
+    assert (await status_of(a)).status_code == 429
+
+    monkeypatch.setattr(relay, "RATE_LIMIT", 0)  # 0 turns the limit off
+    for _ in range(10):
+        assert (await status_of(a)).status_code == 200
+
+
+async def test_idle_stream_sends_empty_lines(client, pair, monkeypatch):
+    a, b = pair
+    monkeypatch.setattr(relay, "KEEPALIVE", 0.05)
+    response = await relay.stream_intents("s1", authorization=f"Bearer {b.token}")
+    stream = response.body_iterator
+    assert await asyncio.wait_for(stream.__anext__(), timeout=2) == "\n"  # nothing to deliver yet
+
+    assert (await send(client, a, "agent_b")).status_code == 200
+    assert json.loads(await asyncio.wait_for(stream.__anext__(), timeout=2))["sender_id"] == "agent_a"
+
+    await client.post("/session/s1/clear", headers=b.auth())
+    with pytest.raises(StopAsyncIteration):
+        await asyncio.wait_for(stream.__anext__(), timeout=2)
+
+
+# ---------------------------------------------------------------- state on disk
+
+async def test_restart_keeps_pending_intents_key_binding_token_and_files(client, pair):
+    a, b = pair
+    first, second = a.message("agent_b", nonce="01" * 16), a.message("agent_b", nonce="02" * 16)
+    assert (await send(client, a, "agent_b", first)).status_code == 200
+    assert (await send(client, a, "agent_b", second)).status_code == 200
+    data = os.urandom(50_000)
+    blob_id = (await upload(client, a, "agent_b", data)).json()["blob_id"]
+
+    relay.close_store()  # a restart: everything the relay had in memory is gone
+    assert relay.SESSIONS == {} and relay.TOKENS == {} and relay.BLOBS == {}
+
+    status_b = await client.get("/session/s1/status", headers=b.auth())  # the token from before
+    assert status_b.status_code == 200
+    assert status_b.json()["roles"] == ["agent_a", "agent_b"]
+    assert status_b.json()["pending_messages"] == 2
+    assert (await Agent("agent_b").register(client, "s1")).status_code == 409  # still bound to b's key
+
+    response = await relay.stream_intents("s1", authorization=f"Bearer {b.token}")
+    stream = response.body_iterator
+    for expected in (first, second):  # in the order they were sent, unchanged
+        assert json.loads(await asyncio.wait_for(stream.__anext__(), timeout=2)) == expected
+    await stream.aclose()
+    got = await client.get(f"/session/s1/blobs/{blob_id}", headers=b.auth())
+    assert got.status_code == 200 and got.content == data
+    assert (await send(client, a, "agent_b")).status_code == 200  # a's token still works
+
+
+async def test_clear_after_a_restart_removes_the_role_from_disk(client, pair):
+    a, b = pair
+    assert (await send(client, a, "agent_b")).status_code == 200
+    relay.close_store()
+    assert (await client.post("/session/s1/clear", headers=b.auth())).status_code == 200
+    relay.close_store()
+    newcomer = Agent("agent_b")  # the name is free again, for any key, and starts empty
+    assert (await newcomer.register(client, "s1")).status_code == 200
+    assert (await client.get("/session/s1/status", headers=newcomer.auth())).json()["pending_messages"] == 0
+
+
+async def test_restart_deletes_unfinished_and_expired_files(client, pair, blob_folder, monkeypatch):
+    a, b = pair
+    kept = (await upload(client, a, "agent_b", b"kept")).json()["blob_id"]
+    monkeypatch.setattr(relay, "BLOB_TTL", -1.0)
+    assert (await upload(client, a, "agent_b", b"late")).status_code == 200
+    (blob_folder / ("ab" * 16)).write_bytes(b"half an upload")  # cut short by a crash
+    (blob_folder / "notes.txt").write_text("not a relay file")
+
+    relay.close_store()
+    assert (await client.get("/session/s1/status", headers=b.auth())).status_code == 200  # loads again
+    assert set(relay.BLOBS) == {kept}
+    assert sorted(p.name for p in blob_folder.iterdir()) == sorted([kept, "notes.txt"])
+
+
+async def test_a_data_folder_serves_one_relay_only(client, pair):
+    path = relay.data_dir() / "relay.db"
+    with pytest.raises(RuntimeError, match="Another relay is using"):
+        relay.open_database(path, timeout=0)
+    relay.close_store()  # once the first one stops, the folder can be opened
+    relay.open_database(path, timeout=0).close()
+
+
+def test_database_of_a_newer_relay_is_refused(tmp_path):
+    path = tmp_path / "relay.db"
+    relay.open_database(path).close()
+    db = sqlite3.connect(path)
+    db.execute(f"PRAGMA user_version = {relay.SCHEMA_VERSION + 1}")
+    db.close()
+    with pytest.raises(RuntimeError, match="newer relay"):
+        relay.open_database(path)

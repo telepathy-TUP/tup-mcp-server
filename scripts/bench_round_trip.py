@@ -5,9 +5,14 @@ Measures what the security layer costs and how fast intents go through a real re
 
 1. In process, per intent: Ed25519 signature, verification (pinned key + anti-replay,
    which appends the nonce to disk) and one signed audit-log record.
-2. Real relay (uvicorn subprocess on a free local port): alice POSTs N signed intents
-   one after another; bob reads the NDJSON stream, verifies and audits each one.
-   Reports the send -> verified latency and the throughput.
+2. Real relay (uvicorn subprocess on a free local port, which keeps its queue in SQLite):
+   alice POSTs N signed intents back to back; bob reads the NDJSON stream with
+   acknowledgements, verifies and audits each one, and confirms them to the relay in the
+   background as the MCP server does. Reports the throughput and the send -> verified
+   latency, which there includes the time a message waits behind the ones sent before it.
+   Then alice sends up to 100 more one at a time, each after bob verified the previous
+   one: the latency of a message that does not queue. The relay's per-token rate limit is
+   turned off.
 
 Everything is written to a temporary folder that is deleted at the end.
 """
@@ -37,6 +42,7 @@ import httpx  # noqa: E402
 
 import tup_security  # noqa: E402
 from intent_encoder import get_encoder  # noqa: E402
+from mcp_server import _Acknowledger  # noqa: E402  (confirms received messages like the server)
 
 logging.disable(logging.WARNING)  # telepathy logs every rejection; not useful here
 
@@ -85,9 +91,11 @@ def free_port() -> int:
 async def through_relay(n: int, dims: int) -> None:
     port = free_port()
     url = f"http://127.0.0.1:{port}"
+    env = {**os.environ, "TUP_RELAY_DATA_DIR": os.path.join(TMP, "relay"),
+           "TUP_RELAY_RATE_LIMIT": "0"}  # it sends as fast as it can, on purpose
     proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "relay:app", "--host", "127.0.0.1",
                              "--port", str(port), "--log-level", "warning"],
-                            cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         async with httpx.AsyncClient(base_url=url, timeout=None) as http:
             for _ in range(150):
@@ -110,43 +118,66 @@ async def through_relay(n: int, dims: int) -> None:
 
             vector = get_encoder().encode("benchmark intent", dimensions=dims)
             spec = dict(SPEC, cardinality=dims, output_dimensions=dims)
+            single = min(n, 100)
             sent_at, latencies = {}, []
-            done = asyncio.Event()
+            verified = asyncio.Event()  # set every time bob verifies a message
+
+            bob_headers = {"Authorization": f"Bearer {tokens['bob2']}"}
+            acks = _Acknowledger(f"{url}/session/bench/ack", bob_headers)
+            acking = asyncio.create_task(acks.run())
 
             async def bob_reads():
-                headers = {"Authorization": f"Bearer {tokens['bob2']}"}
-                async with http.stream("GET", "/session/bench/stream", headers=headers) as response:
+                async with http.stream("GET", "/session/bench/stream", params={"ack": "1"},
+                                       headers=bob_headers) as response:
                     async for line in response.aiter_lines():
                         if not line.strip():
                             continue
-                        data = json.loads(line)
+                        wrapped = json.loads(line)
+                        data = wrapped["message"]
                         payload, reason = bob.open_intent("bench", "alice2", data)
                         assert payload is not None, reason
                         bob.record("received", session_id="bench", sender="alice2", message=data)
+                        acks.processed_up_to(wrapped["id"])
                         latencies.append(time.perf_counter() - sent_at[data["nonce"]])
-                        if len(latencies) == n:
-                            done.set()
+                        verified.set()
+                        if len(latencies) == n + single:
                             return
 
-            reader = asyncio.create_task(bob_reads())
-            await asyncio.sleep(0.3)
-            headers = {"Authorization": f"Bearer {tokens['alice2']}"}
-            start = time.perf_counter()
-            for _ in range(n):
+            async def send_one():
                 message = alice.sign_intent("bench", "bob2", spec, vector)
                 sent_at[message["nonce"]] = time.perf_counter()
                 r = await http.post("/session/bench/send", params={"receiver_role": "bob2"},
                                     json=message, headers=headers)
                 assert r.status_code == 200, r.text
-                alice.record("sent", session_id="bench", recipient="bob2", message=message)
-            await asyncio.wait_for(done.wait(), timeout=120)
-            elapsed = time.perf_counter() - start
-            reader.cancel()
+                return message
 
-        ms = [x * 1000 for x in latencies]
-        print(f"[real relay] {n} intents one after another over local HTTP")
+            reader = asyncio.create_task(bob_reads())
+            await asyncio.sleep(0.3)
+            headers = {"Authorization": f"Bearer {tokens['alice2']}"}
+            start = time.perf_counter()
+            for _ in range(n):  # back to back
+                message = await send_one()
+                alice.record("sent", session_id="bench", recipient="bob2", message=message)
+            while len(latencies) < n:
+                verified.clear()
+                await asyncio.wait_for(verified.wait(), timeout=120)
+            elapsed = time.perf_counter() - start
+            for _ in range(single):  # one at a time: each waits until bob verified the previous one
+                verified.clear()
+                message = await send_one()
+                await asyncio.wait_for(verified.wait(), timeout=30)
+                alice.record("sent", session_id="bench", recipient="bob2", message=message)
+            reader.cancel()
+            acking.cancel()
+
+        ms = [x * 1000 for x in latencies[:n]]
+        alone = [x * 1000 for x in latencies[n:]]
+        print(f"[real relay] {n} intents back to back over local HTTP")
         print(f"  throughput {n / elapsed:7.0f} intents/s | send -> verified latency: "
               f"median {statistics.median(ms):.2f} ms, p95 {pct(ms, 95):.2f} ms, max {max(ms):.2f} ms")
+        print(f"[real relay] {single} intents one at a time")
+        print(f"  send -> verified latency: median {statistics.median(alone):.2f} ms, "
+              f"p95 {pct(alone, 95):.2f} ms, max {max(alone):.2f} ms")
     finally:
         proc.terminate()
         proc.wait(timeout=10)

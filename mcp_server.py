@@ -17,6 +17,10 @@ Security (package tup-trust, see tup_security.py and spec/FORMAT.md):
   attached file matches its signed size and SHA-256;
 - every message sent, received or rejected is appended to a signed SHA-256 hash chain.
 
+Delivery: the listener confirms every message to the relay once it is processed, and the
+relay keeps it until then, so a connection that dies loses nothing (relays of 0.4.0 and
+earlier delete each message as they send it).
+
 Tools for the model: tup_connect, tup_send, tup_get_messages, tup_read_file and
 tup_get_session_status. The low-level TUP tools (raw vectors, state machine, identity
 and audit) are registered only with TUP_MCP_ADVANCED=1; identity and audit are also
@@ -60,6 +64,13 @@ ADVANCED_TOOLS = os.environ.get("TUP_MCP_ADVANCED", "").strip().lower() in {"1",
 MESSAGE_DIMENSIONS = 64   # size of the fingerprint vector tup_send puts in every message
 MAX_OPERATION = 64        # characters of an operation name
 _TRANSFER_TIMEOUT = httpx.Timeout(60.0)
+# The relay sends an empty line every 15 s on an idle stream. Nothing for this long means
+# the connection died without notice: reconnect, and the relay ends the dead stream.
+STREAM_IDLE_TIMEOUT = 60.0
+# The listener confirms what it received at most once a second; each confirmation covers
+# every message before it, and the relay keeps messages until they are confirmed.
+ACK_INTERVAL = 1.0
+_ACK_TIMEOUT = httpx.Timeout(10.0)
 
 STATE_NAMES = {
     0x01: "COGNITIVE_ACTIVE",
@@ -215,58 +226,145 @@ async def _handle_incoming_line(session_id: str, line: str) -> bool:
     return True
 
 
+def _unwrap_stream_line(line: str) -> tuple[int | None, str]:
+    """
+    A line of a stream with acknowledgements, {"id": n, "message": {...}}: returns n and the
+    message as JSON text, or (None, line) if the line does not have that shape.
+    """
+    try:
+        data = json.loads(line)
+        message_id, message = data["id"], data["message"]
+    except (ValueError, TypeError, KeyError):
+        return None, line
+    if type(message_id) is not int or message_id < 1 or not isinstance(message, dict):
+        return None, line
+    return message_id, json.dumps(message)
+
+
+class _Acknowledger:
+    """
+    Confirms to the relay, in the background, up to which message the listener processed.
+    The relay keeps every message until then and sends it again on the next stream if the
+    connection died first. A confirmation covers every message before it, so under load
+    they go out at most once every ACK_INTERVAL seconds.
+    """
+
+    def __init__(self, url: str, headers: dict):
+        self.url = url
+        self.headers = headers
+        self.processed = 0  # id of the last message processed, accepted or rejected
+        self.confirmed = 0  # id of the last message the relay deleted
+        self._wake = asyncio.Event()
+
+    def processed_up_to(self, message_id: int) -> None:
+        if message_id > self.processed:
+            self.processed = message_id
+            self._wake.set()
+
+    async def run(self) -> None:
+        async with httpx.AsyncClient(timeout=_ACK_TIMEOUT) as client:
+            while True:
+                await self._wake.wait()
+                self._wake.clear()
+                up_to = self.processed
+                if up_to <= self.confirmed:
+                    continue
+                pause = ACK_INTERVAL
+                try:
+                    r = await client.post(self.url, params={"up_to": up_to}, headers=self.headers)
+                except httpx.HTTPError as err:
+                    logger.warning(f"Could not confirm received messages to the relay ({err}); trying again.")
+                    r, pause = None, 5.0
+                if r is not None and r.status_code == 200:
+                    self.confirmed = up_to
+                elif r is not None and r.status_code in (401, 403):
+                    return  # the token was replaced or cleared: the listener stops too
+                else:
+                    if r is not None and r.status_code == 429:
+                        try:
+                            pause = max(pause, float(r.headers.get("retry-after", "1")))
+                        except ValueError:
+                            pass
+                    self._wake.set()  # try again; the next stream's `after` also confirms them
+                await asyncio.sleep(pause)
+
+
 async def listen_to_relay_stream(relay_url: str, session_id: str, role: str, session_token: str):
     """
     Background worker listening to the relay's stream.
-    Verifies every incoming message before queueing it.
+    Verifies every incoming message before queueing it, and then confirms it to the relay,
+    which keeps it until then (relays of 0.4.0 and earlier delete each message as they send
+    it). Reconnects when the stream ends, fails, or sends nothing for STREAM_IDLE_TIMEOUT
+    seconds, and resumes after the last message it processed.
     """
     logger.info(f"Listener started for session {session_id} as role '{role}'")
     stream_url = f"{relay_url}/session/{session_id}/stream"
     headers = _auth_headers(session_token)
+    acks = _Acknowledger(f"{relay_url}/session/{session_id}/ack", headers)
+    acks_task = asyncio.create_task(acks.run())
 
     retry_delay = 1.0
-    while True:
-        try:
-            # We use an infinite timeout for the stream request
-            async with httpx.AsyncClient(timeout=None) as client:
-                async with client.stream("GET", stream_url, headers=headers) as response:
-                    if response.status_code in (401, 403):
-                        logger.error(
-                            f"Relay {relay_url} rejected the token of '{role}' in session {session_id} "
-                            f"(status {response.status_code}): the role registered again elsewhere or "
-                            f"was cleared. Call tup_connect again.")
-                        return
-                    content_type = response.headers.get("content-type", "")
-                    if response.status_code != 200 or "x-ndjson" not in content_type:
-                        logger.error(f"Relay {relay_url} returned status {response.status_code} with Content-Type '{content_type}'. Is relay.py running there? Retrying in {retry_delay}s...")
-                        await asyncio.sleep(retry_delay)
-                        retry_delay = min(retry_delay * 2, 30.0)
-                        continue
-
-                    # Reset retry delay on connection success
-                    retry_delay = 1.0
-                    logger.info(f"Stream connection established for session {session_id}")
-
-                    async for line in response.aiter_lines():
-                        if not line.strip():
+    try:
+        while True:
+            try:
+                params = {"ack": "1"}
+                if acks.processed:
+                    params["after"] = str(acks.processed)  # also confirms everything up to there
+                # No limit on the whole stream, only on the wait for its next line
+                async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, read=STREAM_IDLE_TIMEOUT)) as client:
+                    async with client.stream("GET", stream_url, headers=headers, params=params) as response:
+                        if response.status_code in (401, 403):
+                            logger.error(
+                                f"Relay {relay_url} rejected the token of '{role}' in session {session_id} "
+                                f"(status {response.status_code}): the role registered again elsewhere or "
+                                f"was cleared. Call tup_connect again.")
+                            return
+                        content_type = response.headers.get("content-type", "")
+                        if response.status_code != 200 or "x-ndjson" not in content_type:
+                            logger.error(f"Relay {relay_url} returned status {response.status_code} with Content-Type '{content_type}'. Is relay.py running there? Retrying in {retry_delay}s...")
+                            await asyncio.sleep(retry_delay)
+                            retry_delay = min(retry_delay * 2, 30.0)
                             continue
-                        try:
-                            await _handle_incoming_line(session_id, line)
-                        except Exception as exc:
-                            logger.error(f"Failed to process an incoming message: {exc}")
 
-            # The relay closed the stream: reconnect (a superseded token ends the loop above).
-            await asyncio.sleep(retry_delay)
-        except httpx.RequestError as req_err:
-            logger.warning(f"Connection error to relay stream: {str(req_err)}. Reconnecting in {retry_delay}s...")
-            await asyncio.sleep(retry_delay)
-            retry_delay = min(retry_delay * 2, 30.0)
-        except asyncio.CancelledError:
-            logger.info(f"Stream listener for session {session_id} cancelled.")
-            break
-        except Exception as exc:
-            logger.error(f"Unexpected error in stream listener: {str(exc)}")
-            await asyncio.sleep(retry_delay)
+                        # Reset retry delay on connection success
+                        retry_delay = 1.0
+                        with_ids = response.headers.get("x-tup-ack") == "1"
+                        logger.info(f"Stream connection established for session {session_id}" + (
+                            "" if with_ids else " (this relay deletes each message as it sends it)"))
+
+                        async for line in response.aiter_lines():
+                            if not line.strip():
+                                continue
+                            message_id = None
+                            if with_ids:
+                                message_id, line = _unwrap_stream_line(line)
+                                if message_id is not None and message_id <= acks.processed:
+                                    continue  # processed already: the relay sent it again
+                            try:
+                                await _handle_incoming_line(session_id, line)
+                            except Exception as exc:
+                                logger.error(f"Failed to process an incoming message: {exc}")
+                            if message_id is not None:
+                                acks.processed_up_to(message_id)
+
+                # The relay closed the stream: reconnect (a superseded token ends the loop above).
+                await asyncio.sleep(retry_delay)
+            except httpx.ReadTimeout:
+                # Reconnect at once: the new stream replaces the dead one on the relay
+                logger.info(f"Nothing from relay {relay_url} for {STREAM_IDLE_TIMEOUT:g} s, not even an empty "
+                            f"line: reconnecting the stream of session {session_id}.")
+            except httpx.RequestError as req_err:
+                logger.warning(f"Connection error to relay stream: {str(req_err)}. Reconnecting in {retry_delay}s...")
+                await asyncio.sleep(retry_delay)
+                retry_delay = min(retry_delay * 2, 30.0)
+            except asyncio.CancelledError:
+                logger.info(f"Stream listener for session {session_id} cancelled.")
+                break
+            except Exception as exc:
+                logger.error(f"Unexpected error in stream listener: {str(exc)}")
+                await asyncio.sleep(retry_delay)
+    finally:
+        acks_task.cancel()
 
 
 # ---------------------------------------------------------------------- tools for the model
