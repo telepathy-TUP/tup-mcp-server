@@ -1,0 +1,6 @@
+tup-verify
+Copyright 2026 Zhofri Guaman
+
+This product includes code from RFC 8032 (Edwards-Curve Digital Signature Algorithm),
+Copyright (c) 2017 IETF Trust and the persons identified as authors of the code,
+under the Revised BSD License reproduced at the end of LICENSE and in tup_verify.py.

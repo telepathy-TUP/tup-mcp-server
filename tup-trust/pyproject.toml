@@ -1,0 +1,45 @@
+[build-system]
+# 77 or later reads the SPDX license expression below (PEP 639).
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tup-trust"
+dynamic = ["version"]
+description = "Ed25519-signed messages with pinned keys, anti-replay, key revocation and a signed SHA-256 hash-chained audit log: the security core of TUP"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [{ name = "Zhofri Guaman", email = "telepathy@telepathy-tup.com" }]
+keywords = ["ed25519", "signatures", "audit-log", "hash-chain", "agents", "mcp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Security :: Cryptography",
+]
+dependencies = ["cryptography>=41"]
+
+[project.urls]
+Homepage = "https://telepathy-tup.com"
+Source = "https://github.com/telepathy-TUP/tup-mcp-server/tree/main/tup-trust"
+Specification = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md"
+Changelog = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/CHANGELOG.md"
+Issues = "https://github.com/telepathy-TUP/tup-mcp-server/issues"
+Security = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/SECURITY.md"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tup_trust.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,149 @@
+{
+  "spec": "TUP signed message and audit log format, version 1 (spec/FORMAT.md)",
+  "generated_by": "spec/make_vectors.py with tup-trust 0.1.0",
+  "warning": "Public test keys: never use them for anything else.",
+  "keys": {
+    "alice": {
+      "seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8"
+    },
+    "bob": {
+      "seed_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+      "public_key_hex": "29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7"
+    }
+  },
+  "canonical_json": {
+    "value": {
+      "text": "\u00f1 \ud83d\udc4b \u2028 \"quote\" back\\slash /slash",
+      "control": "\u0000\u001f\u007f\n\t",
+      "floats": [
+        0.1,
+        -2.5,
+        1e-07,
+        1e+16,
+        1234567890123456.0,
+        5e-324,
+        1.7976931348623157e+308,
+        -0.0,
+        100.0
+      ],
+      "ints": [
+        0,
+        -1,
+        9007199254740993,
+        12345678901234567890
+      ],
+      "nested": {
+        "b": true,
+        "a": null,
+        "\u00e9": "x",
+        "Z": 1,
+        "\uff61": "halfwidth stop",
+        "\ud83d\ude00": "emoji key"
+      },
+      "empty": [
+        {},
+        []
+      ]
+    },
+    "message_form": "{\"control\":\"\\u0000\\u001f\\u007f\\n\\t\",\"empty\":[{},[]],\"floats\":[0.1,-2.5,1e-07,1e+16,1234567890123456.0,5e-324,1.7976931348623157e+308,-0.0,100.0],\"ints\":[0,-1,9007199254740993,12345678901234567890],\"nested\":{\"Z\":1,\"a\":null,\"b\":true,\"\\u00e9\":\"x\",\"\\uff61\":\"halfwidth stop\",\"\\ud83d\\ude00\":\"emoji key\"},\"text\":\"\\u00f1 \\ud83d\\udc4b \\u2028 \\\"quote\\\" back\\\\slash /slash\"}",
+    "record_form": "{\"control\": \"\\u0000\\u001f\\u007f\\n\\t\", \"empty\": [{}, []], \"floats\": [0.1, -2.5, 1e-07, 1e+16, 1234567890123456.0, 5e-324, 1.7976931348623157e+308, -0.0, 100.0], \"ints\": [0, -1, 9007199254740993, 12345678901234567890], \"nested\": {\"Z\": 1, \"a\": null, \"b\": true, \"\\u00e9\": \"x\", \"\\uff61\": \"halfwidth stop\", \"\\ud83d\\ude00\": \"emoji key\"}, \"text\": \"\\u00f1 \\ud83d\\udc4b \\u2028 \\\"quote\\\" back\\\\slash /slash\"}",
+    "record_form_sha256": "7b53df4d93ffb0b1522d0bfaa8a97d2ce4091e947cb839442d59e391583829ff"
+  },
+  "signed_message": {
+    "message": {
+      "payload": {
+        "session_id": "s1",
+        "action_spec": {
+          "operation": "MESSAGE",
+          "direction": "FORWARD",
+          "cardinality": 4,
+          "output_dimensions": 4
+        },
+        "vector": [
+          0.1,
+          -0.25,
+          1e-07,
+          3.0
+        ],
+        "text": "Hola, Bob \ud83d\udc4b",
+        "attachments": [
+          {
+            "blob_id": "0123456789abcdef0123456789abcdef",
+            "name": "informe.pdf",
+            "bytes": 5,
+            "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          }
+        ]
+      },
+      "timestamp": "2026-11-30T12:00:00.000000Z",
+      "signature": "b137655981bfa2b044d008028c7fc909091d32caf6698f6f885dd71e879cab80b60912ceffbe8f190fef6c1405da8de27b730e563a1593f5791b9a8db627130c",
+      "public_key": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "version": "1.2",
+      "sender_id": "alice",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "recipient": "bob"
+    },
+    "signed_text": "{\"nonce\":\"00112233445566778899aabbccddeeff\",\"payload\":{\"action_spec\":{\"cardinality\":4,\"direction\":\"FORWARD\",\"operation\":\"MESSAGE\",\"output_dimensions\":4},\"attachments\":[{\"blob_id\":\"0123456789abcdef0123456789abcdef\",\"bytes\":5,\"name\":\"informe.pdf\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}],\"session_id\":\"s1\",\"text\":\"Hola, Bob \\ud83d\\udc4b\",\"vector\":[0.1,-0.25,1e-07,3.0]},\"public_key\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"recipient\":\"bob\",\"sender_id\":\"alice\",\"timestamp\":\"2026-11-30T12:00:00.000000Z\",\"version\":\"1.2\"}",
+    "signed_bytes_hex": "5455502d4d53472d76312e32007b226e6f6e6365223a223030313132323333343435353636373738383939616162626363646465656666222c227061796c6f6164223a7b22616374696f6e5f73706563223a7b2263617264696e616c697479223a342c22646972656374696f6e223a22464f5257415244222c226f7065726174696f6e223a224d455353414745222c226f75747075745f64696d656e73696f6e73223a347d2c226174746163686d656e7473223a5b7b22626c6f625f6964223a223031323334353637383961626364656630313233343536373839616263646566222c226279746573223a352c226e616d65223a22696e666f726d652e706466222c22736861323536223a2232636632346462613566623061333065323665383362326163356239653239653162313631653563316661373432356537333034333336323933386239383234227d5d2c2273657373696f6e5f6964223a227331222c2274657874223a22486f6c612c20426f62205c75643833645c7564633462222c22766563746f72223a5b302e312c2d302e32352c31652d30372c332e305d7d2c227075626c69635f6b6579223a2230336131303762666633636531306265316437306464313865373462633039393637653464363330396261353064356631646463383636343132353533316238222c22726563697069656e74223a22626f62222c2273656e6465725f6964223a22616c696365222c2274696d657374616d70223a22323032362d31312d33305431323a30303a30302e3030303030305a222c2276657273696f6e223a22312e32227d"
+  },
+  "signed_message_without_recipient": {
+    "message": {
+      "payload": {
+        "x": 1
+      },
+      "timestamp": "2026-11-30T12:00:00.500000Z",
+      "signature": "6adc800716ea1b8b95e0572de7cfa45a12012c36f21da9a89f2306f8129f31c07ca427a22c1889f4617c053b0f31c5b850e8132ec7801095ac64a4a92f68a205",
+      "public_key": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "version": "1.2",
+      "sender_id": "alice",
+      "nonce": "ffeeddccbbaa99887766554433221100",
+      "recipient": ""
+    },
+    "signed_text": "{\"nonce\":\"ffeeddccbbaa99887766554433221100\",\"payload\":{\"x\":1},\"public_key\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"sender_id\":\"alice\",\"timestamp\":\"2026-11-30T12:00:00.500000Z\",\"version\":\"1.2\"}",
+    "signed_bytes_hex": "5455502d4d53472d76312e32007b226e6f6e6365223a226666656564646363626261613939383837373636353534343333323231313030222c227061796c6f6164223a7b2278223a317d2c227075626c69635f6b6579223a2230336131303762666633636531306265316437306464313865373462633039393637653464363330396261353064356631646463383636343132353533316238222c2273656e6465725f6964223a22616c696365222c2274696d657374616d70223a22323032362d31312d33305431323a30303a30302e3530303030305a222c2276657273696f6e223a22312e32227d"
+  },
+  "audit_log": {
+    "writer": "bob",
+    "lines": [
+      "{\"event\": \"trust\", \"at\": \"2026-11-30T11:59:00.000000Z\", \"agent\": \"bob\", \"peer\": \"alice\", \"public_key\": \"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\", \"prev_hash\": \"GENESIS\", \"hash\": \"e8c2cc8619e1431a40e6639d3ba042a337231f46a4bd62b088cc8cab8f5c895d\", \"sig\": \"642891e2a17196b95f2ba5da39caa653d6c641b9479af22a1b8dfc08314f51fc0bc8b4735143092750f391d514d909ea8a70a2e4917b6f888275963a31514103\"}",
+      "{\"event\": \"received\", \"at\": \"2026-11-30T12:00:01.000000Z\", \"agent\": \"bob\", \"session_id\": \"s1\", \"sender\": \"alice\", \"message\": {\"payload\": {\"session_id\": \"s1\", \"action_spec\": {\"operation\": \"MESSAGE\", \"direction\": \"FORWARD\", \"cardinality\": 4, \"output_dimensions\": 4}, \"vector\": [0.1, -0.25, 1e-07, 3.0], \"text\": \"Hola, Bob \ud83d\udc4b\", \"attachments\": [{\"blob_id\": \"0123456789abcdef0123456789abcdef\", \"name\": \"informe.pdf\", \"bytes\": 5, \"sha256\": \"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}]}, \"timestamp\": \"2026-11-30T12:00:00.000000Z\", \"signature\": \"b137655981bfa2b044d008028c7fc909091d32caf6698f6f885dd71e879cab80b60912ceffbe8f190fef6c1405da8de27b730e563a1593f5791b9a8db627130c\", \"public_key\": \"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\", \"version\": \"1.2\", \"sender_id\": \"alice\", \"nonce\": \"00112233445566778899aabbccddeeff\", \"recipient\": \"bob\"}, \"prev_hash\": \"e8c2cc8619e1431a40e6639d3ba042a337231f46a4bd62b088cc8cab8f5c895d\", \"hash\": \"f5c8cf9f55e33d1e1bd3b2fe248f7286642ad0962e8233e942b5b7896e3c4490\", \"sig\": \"c6534973612db4b12e63cfb470467f6b4367bc4bbc0118b1395b45d0c712d4b742076a977befa733ae4ca277725d34a4cdce645a5f6077061246ac634463540e\"}",
+      "{\"event\": \"rejected\", \"at\": \"2026-11-30T12:00:02.000000Z\", \"agent\": \"bob\", \"session_id\": \"s1\", \"claimed_sender\": \"alice\", \"reason\": \"nonce repetido (replay)\", \"sha256\": \"b51f76c9b861c72d09f2359b6630b83b63b40b98fecfc44060632d3a94869dc9\", \"size\": 765, \"prev_hash\": \"f5c8cf9f55e33d1e1bd3b2fe248f7286642ad0962e8233e942b5b7896e3c4490\", \"hash\": \"196a1d8dc707eb62c63dedb0eb46e259df635b782941bf36c70e7fb5d2d46353\", \"sig\": \"e5ea2ea4603aa3d32119c8c0c2c39aa20128dcde625ba6725767f4dc380411bf4b489a86a2261338500d10ca575298e5dec7416ec35073491629024adda15503\"}"
+    ],
+    "records": [
+      {
+        "hash_input": "{\"agent\": \"bob\", \"at\": \"2026-11-30T11:59:00.000000Z\", \"event\": \"trust\", \"peer\": \"alice\", \"prev_hash\": \"GENESIS\", \"public_key\": \"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\"}",
+        "hash": "e8c2cc8619e1431a40e6639d3ba042a337231f46a4bd62b088cc8cab8f5c895d",
+        "sig": "642891e2a17196b95f2ba5da39caa653d6c641b9479af22a1b8dfc08314f51fc0bc8b4735143092750f391d514d909ea8a70a2e4917b6f888275963a31514103"
+      },
+      {
+        "hash_input": "{\"agent\": \"bob\", \"at\": \"2026-11-30T12:00:01.000000Z\", \"event\": \"received\", \"message\": {\"nonce\": \"00112233445566778899aabbccddeeff\", \"payload\": {\"action_spec\": {\"cardinality\": 4, \"direction\": \"FORWARD\", \"operation\": \"MESSAGE\", \"output_dimensions\": 4}, \"attachments\": [{\"blob_id\": \"0123456789abcdef0123456789abcdef\", \"bytes\": 5, \"name\": \"informe.pdf\", \"sha256\": \"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}], \"session_id\": \"s1\", \"text\": \"Hola, Bob \\ud83d\\udc4b\", \"vector\": [0.1, -0.25, 1e-07, 3.0]}, \"public_key\": \"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\", \"recipient\": \"bob\", \"sender_id\": \"alice\", \"signature\": \"b137655981bfa2b044d008028c7fc909091d32caf6698f6f885dd71e879cab80b60912ceffbe8f190fef6c1405da8de27b730e563a1593f5791b9a8db627130c\", \"timestamp\": \"2026-11-30T12:00:00.000000Z\", \"version\": \"1.2\"}, \"prev_hash\": \"e8c2cc8619e1431a40e6639d3ba042a337231f46a4bd62b088cc8cab8f5c895d\", \"sender\": \"alice\", \"session_id\": \"s1\"}",
+        "hash": "f5c8cf9f55e33d1e1bd3b2fe248f7286642ad0962e8233e942b5b7896e3c4490",
+        "sig": "c6534973612db4b12e63cfb470467f6b4367bc4bbc0118b1395b45d0c712d4b742076a977befa733ae4ca277725d34a4cdce645a5f6077061246ac634463540e"
+      },
+      {
+        "hash_input": "{\"agent\": \"bob\", \"at\": \"2026-11-30T12:00:02.000000Z\", \"claimed_sender\": \"alice\", \"event\": \"rejected\", \"prev_hash\": \"f5c8cf9f55e33d1e1bd3b2fe248f7286642ad0962e8233e942b5b7896e3c4490\", \"reason\": \"nonce repetido (replay)\", \"session_id\": \"s1\", \"sha256\": \"b51f76c9b861c72d09f2359b6630b83b63b40b98fecfc44060632d3a94869dc9\", \"size\": 765}",
+        "hash": "196a1d8dc707eb62c63dedb0eb46e259df635b782941bf36c70e7fb5d2d46353",
+        "sig": "e5ea2ea4603aa3d32119c8c0c2c39aa20128dcde625ba6725767f4dc380411bf4b489a86a2261338500d10ca575298e5dec7416ec35073491629024adda15503"
+      }
+    ],
+    "head": {
+      "count": 3,
+      "hash": "196a1d8dc707eb62c63dedb0eb46e259df635b782941bf36c70e7fb5d2d46353"
+    }
+  },
+  "relay_registration": {
+    "session_id": "s1",
+    "role": "alice",
+    "challenge": "c4a1e0f2b9d84f6a",
+    "signed_bytes_hex": "5455502d52454c41592d52454749535445522d76310000000002733100000005616c6963650000001063346131653066326239643834663661",
+    "signature": "ebc195158250caeb78a473a4cd3782ff12cdbbc1c189c8152ed53fde4a282c7253c24e3d1515a3201fe17614c2be37bbd42f8b0e4c1fb36b235a1be3a28a7a0b"
+  },
+  "data_signature": {
+    "sender_id": "alice",
+    "timestamp": "2026-11-30T12:00:03.000000Z",
+    "data_hex": "636f6e74656e69646f20656e207265706f736f",
+    "signed_bytes_hex": "5455502d444154412d76320000000005616c6963650000001b323032362d31312d33305431323a30303a30332e3030303030305a00000013636f6e74656e69646f20656e207265706f736f",
+    "signature": "4ac4a1134439a9108f7124243688b37abfa2a429151f9569651f9f6f1dc3b80c4720d5a0b83cc595f1ebabaf1eefb963c853eb0826cc66a8a14c887bd575b90a"
+  }
+}

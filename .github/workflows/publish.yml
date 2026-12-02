@@ -1,0 +1,87 @@
+name: publish
+
+# Publishes one package of this repository to PyPI with Trusted Publishing, without API tokens.
+# Push a tag named after the package and its version:
+#   tup-trust-v0.1.0       builds tup-trust/
+#   tup-verify-v0.1.0      builds tup-verify/
+#   tup-mcp-server-v0.5.0  builds the repository root
+# Each PyPI project trusts this workflow through its own GitHub environment
+# (pypi-tup-trust, pypi-tup-verify, pypi-tup-mcp-server), so each package is approved on its own.
+
+on:
+  push:
+    tags:
+      - "tup-trust-v*"
+      - "tup-verify-v*"
+      - "tup-mcp-server-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.pick.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Pick the package from the tag
+        id: pick
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          case "$TAG" in
+            tup-trust-v*)      name=tup-trust;      dir=tup-trust ;;
+            tup-verify-v*)     name=tup-verify;     dir=tup-verify ;;
+            tup-mcp-server-v*) name=tup-mcp-server; dir=. ;;
+            *) echo "Unknown tag: $TAG"; exit 1 ;;
+          esac
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "dist=${name//-/_}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#"$name"-v}" >> "$GITHUB_OUTPUT"
+      - name: Test
+        env:
+          DIR: ${{ steps.pick.outputs.dir }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ./tup-trust
+          python -m pip install "./$DIR[dev]"
+          cd "$DIR" && python -m pytest -q
+      - name: Build and check
+        env:
+          DIR: ${{ steps.pick.outputs.dir }}
+          DIST: ${{ steps.pick.outputs.dist }}
+          VERSION: ${{ steps.pick.outputs.version }}
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build --outdir dist "$DIR"
+          python -m twine check --strict dist/*
+          # The tag and the package must carry the same version.
+          test -f "dist/${DIST}-${VERSION}.tar.gz"
+          test -f "dist/${DIST}-${VERSION}-py3-none-any.whl"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-${{ needs.build.outputs.package }}
+      url: https://pypi.org/project/${{ needs.build.outputs.package }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

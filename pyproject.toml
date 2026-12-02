@@ -1,0 +1,72 @@
+[build-system]
+# 77 or later reads the SPDX license expression below (PEP 639); older versions refuse it.
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tup-mcp-server"
+dynamic = ["version"]
+description = "MCP Server for Telepathy Universal Protocol (TUP): Ed25519-signed messages with text and files between AI agents, pinned keys, anti-replay and a signed hash-chained audit log"
+readme = "README.md"
+# It also needs tup-trust, the security core in the tup-trust/ folder of this repository
+# (pip install ./tup-trust first). It is NOT listed below on purpose: it is not on PyPI yet,
+# and a dependency on that name would install whatever package someone registers under it.
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [
+    {name = "Zhofri Guaman", email = "telepathy@telepathy-tup.com"}
+]
+keywords = ["mcp", "model-context-protocol", "ai-agents", "ed25519", "signatures", "audit-log", "relay"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Framework :: FastAPI",
+    "Topic :: Communications",
+    "Topic :: Security :: Cryptography",
+]
+dependencies = [
+    # mcp 2.x renamed FastMCP and breaks `from mcp.server.fastmcp import FastMCP`. Tested with 1.28.1.
+    "mcp>=1.2,<2",
+    "numpy>=1.24.0",
+    "fastapi>=0.100.0",
+    "uvicorn>=0.22.0",
+    "httpx>=0.24.0",
+    "cryptography>=41"
+]
+
+[project.urls]
+Homepage = "https://telepathy-tup.com"
+Source = "https://github.com/telepathy-TUP/tup-mcp-server"
+Specification = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md"
+Changelog = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/CHANGELOG.md"
+Issues = "https://github.com/telepathy-TUP/tup-mcp-server/issues"
+Security = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/SECURITY.md"
+
+[tool.setuptools]
+# One package, so that installing it adds no top-level modules that could clash with others.
+packages = ["tup_mcp_server"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tup_mcp_server.__version__" }
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.4.0",
+    "pytest-asyncio>=1.4.0",
+    "black>=23.0.0",
+    "isort>=5.12.0"
+]
+
+[project.scripts]
+tup-mcp-server = "tup_mcp_server.mcp_server:main"
+tup-relay = "tup_mcp_server.relay:main"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+# tup-trust/ and tup-verify/ have their own suites
+testpaths = ["tests"]

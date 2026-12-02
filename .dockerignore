@@ -1,0 +1,9 @@
+# The relay image needs only these files. Everything else stays out of the build
+# context: .venv, informes/, tests, agent folders, git history.
+*
+!tup_mcp_server/__init__.py
+!tup_mcp_server/relay.py
+!tup_mcp_server/tup_wire.py
+!LICENSE
+!NOTICE
+!THIRD_PARTY_NOTICES.md

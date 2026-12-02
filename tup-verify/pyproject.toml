@@ -1,0 +1,50 @@
+[build-system]
+# 77 or later reads the SPDX license expression below (PEP 639).
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tup-verify"
+dynamic = ["version"]
+description = "Independent verifier of TUP signed messages and hash-chained audit logs: one file, Python standard library only"
+readme = "README.md"
+requires-python = ">=3.11"
+# Apache-2.0; the Ed25519 code taken from RFC 8032 also carries the IETF Trust's BSD notice.
+license = "Apache-2.0"
+authors = [{ name = "Zhofri Guaman", email = "telepathy@telepathy-tup.com" }]
+keywords = ["ed25519", "audit-log", "hash-chain", "verification", "agents"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Topic :: Security :: Cryptography",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://telepathy-tup.com"
+Source = "https://github.com/telepathy-TUP/tup-mcp-server/tree/main/tup-verify"
+Specification = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md"
+Changelog = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/CHANGELOG.md"
+Issues = "https://github.com/telepathy-TUP/tup-mcp-server/issues"
+Security = "https://github.com/telepathy-TUP/tup-mcp-server/blob/main/SECURITY.md"
+
+[project.optional-dependencies]
+# Faster Ed25519. Without it a pure-Python implementation of RFC 8032 is used.
+fast = ["cryptography>=41"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+tup-verify = "tup_verify:main"
+
+[tool.setuptools]
+py-modules = ["tup_verify"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tup_verify.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
