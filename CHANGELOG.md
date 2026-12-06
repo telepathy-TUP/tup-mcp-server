@@ -3,13 +3,16 @@
 Notable changes to the packages in this repository. Versions follow [Semantic Versioning](https://semver.org/):
 before 1.0, a minor version may change behavior.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-05
 
-The relay can run on a network, behind a reverse proxy that terminates TLS. The message and audit-log formats did
-not change.
+TUP-MCP is on PyPI: `pip install tup-mcp-server` also installs tup-trust, the security core. tup-trust 0.1.0 and
+tup-verify 0.1.0 are on PyPI too. The relay can run on a network, behind a reverse proxy that terminates TLS. The
+message and audit-log formats did not change.
 
 ### Added
 
+- Releases are published to PyPI from GitHub Actions with Trusted Publishing, without API tokens, and each file
+  carries signed provenance.
 - Relay settings from the environment: `TUP_RELAY_HOST`, `TUP_RELAY_PORT` (or `PORT`),
   `TUP_RELAY_ALLOWED_HOSTS`, `TUP_RELAY_DATA_DIR`, `TUP_RELAY_RATE_LIMIT`, `TUP_RELAY_RATE_BURST` and
   `TUP_RELAY_KEEPALIVE`.
@@ -38,6 +41,8 @@ not change.
 
 ### Changed
 
+- tup-trust is a regular dependency (`tup-trust>=0.1,<0.2`), installed from PyPI. In a clone,
+  `pip install -e ./tup-trust` still installs the local copy.
 - The code is the `tup_mcp_server` package instead of seven top-level modules (`mcp_server`, `relay`,
   `tup_security` and others), which could clash with other installed packages. Installed with pip, the commands
   are `tup-mcp-server` and `tup-relay`, and `python -m tup_mcp_server` starts the MCP server. In a clone,

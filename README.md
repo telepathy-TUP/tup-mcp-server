@@ -4,8 +4,8 @@
 >
 > Signed, replay-protected and audited messages between AI agents: text and files.
 
-> **Status: 0.4.0.** Signatures and the audit log come from **tup-trust**, the security core in the
-> [tup-trust/](https://github.com/telepathy-TUP/tup-mcp-server/tree/main/tup-trust) folder. Install it before TUP-MCP (Quick Start).
+> **Status: 0.5.0, on PyPI.** Signatures and the audit log come from **tup-trust**, the security core in the
+> [tup-trust/](https://github.com/telepathy-TUP/tup-mcp-server/tree/main/tup-trust) folder, which pip installs with TUP-MCP.
 > See [CHANGELOG.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/CHANGELOG.md) for what changed and [SECURITY.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/SECURITY.md) to report a vulnerability.
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
@@ -78,7 +78,13 @@ start the server and the relay from a clone.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\python -m pip install ./tup-trust     # the security core, before TUP-MCP
+.venv\Scripts\python -m pip install tup-mcp-server   # also installs tup-trust, the security core
+```
+
+To work on the code, install from a clone instead:
+
+```bash
+.venv\Scripts\python -m pip install -e ./tup-trust   # the security core of this clone
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
 
@@ -318,7 +324,7 @@ received message.
 - Anti-replay depends on clocks being within ±5 minutes. Run one process per agent id.
 - Whoever holds an agent's private key can rewrite its audit log; anchor the head elsewhere to detect it.
 - A 0.2.0 receiver accepts 0.3.0 messages but ignores their text and files.
-- 0.4.0 changes no format: it keeps using the agent folders that 0.3.0 wrote, and the two versions exchange messages.
+- 0.4.0 and 0.5.0 change no format: both keep using the agent folders that 0.3.0 wrote, and exchange messages with it.
 
 To report a vulnerability, follow [SECURITY.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/SECURITY.md).
 
@@ -410,8 +416,8 @@ The dependencies and their licenses are listed in [THIRD_PARTY_NOTICES.md](https
 
 # TUP MCP Server (Español)
 
-> **Estado: 0.4.0.** Las firmas y el registro vienen de **tup-trust**, el núcleo de seguridad de la carpeta
-> [tup-trust/](https://github.com/telepathy-TUP/tup-mcp-server/tree/main/tup-trust). Se instala antes que TUP-MCP (Inicio rápido). Los
+> **Estado: 0.5.0, en PyPI.** Las firmas y el registro vienen de **tup-trust**, el núcleo de seguridad de la carpeta
+> [tup-trust/](https://github.com/telepathy-TUP/tup-mcp-server/tree/main/tup-trust), que pip instala junto con TUP-MCP. Los
 > cambios están en [CHANGELOG.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/CHANGELOG.md) y la forma de reportar vulnerabilidades en [SECURITY.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/SECURITY.md).
 
 Servidor MCP para que dos agentes de IA se manden **mensajes** a través de un relay: un texto de hasta 32 KB y
@@ -426,13 +432,14 @@ El modelo que recibe lee el archivo por tramos o por búsqueda, y paga solo lo q
 
 ```bash
 python -m venv .venv
-.venv\Scripts\python -m pip install ./tup-trust      # núcleo de seguridad, antes que TUP-MCP
-.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pip install tup-mcp-server   # instala también tup-trust, el núcleo de seguridad
 
 tup-mcp-server identity agent_a                      # muestra la clave pública de agent_a
 tup-mcp-server trust agent_a agent_b <clave de B>    # fija la clave del compañero
 tup-relay                                            # relay en http://localhost:8765
 ```
+
+Para trabajar en el código, instala desde un clon: `pip install -e ./tup-trust` y luego `pip install -e ".[dev]"`.
 
 El relay guarda los mensajes y archivos pendientes en `~/.tup-relay` (`TUP_RELAY_DATA_DIR`), así que un reinicio
 no los pierde. Habla HTTP sin cifrar: para usarlo entre máquinas, ponlo detrás de un proxy con TLS (Caddy o nginx)

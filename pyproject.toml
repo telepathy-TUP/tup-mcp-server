@@ -8,9 +8,6 @@ name = "tup-mcp-server"
 dynamic = ["version"]
 description = "MCP Server for Telepathy Universal Protocol (TUP): Ed25519-signed messages with text and files between AI agents, pinned keys, anti-replay and a signed hash-chained audit log"
 readme = "README.md"
-# It also needs tup-trust, the security core in the tup-trust/ folder of this repository
-# (pip install ./tup-trust first). It is NOT listed below on purpose: it is not on PyPI yet,
-# and a dependency on that name would install whatever package someone registers under it.
 requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [
@@ -36,7 +33,9 @@ dependencies = [
     "fastapi>=0.100.0",
     "uvicorn>=0.22.0",
     "httpx>=0.24.0",
-    "cryptography>=41"
+    "cryptography>=41",
+    # The security core, from the tup-trust/ folder of this repository. Before 1.0, a minor version may change its API.
+    "tup-trust>=0.1,<0.2"
 ]
 
 [project.urls]

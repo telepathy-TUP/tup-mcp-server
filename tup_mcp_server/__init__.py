@@ -7,4 +7,4 @@ on top of tup-trust), tup_wire (rules shared with the relay), tup_core_fallback 
 engine in pure Python) and intent_encoder (reference fingerprints).
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"

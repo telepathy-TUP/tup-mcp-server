@@ -7,10 +7,10 @@ core `tup-trust` and the verifier `tup-verify`.
 
 | Package | Supported |
 |---|---|
-| tup-mcp-server 0.4.x | Yes |
+| tup-mcp-server 0.5.x | Yes |
 | tup-trust 0.1.x | Yes |
 | tup-verify 0.1.x | Yes |
-| tup-mcp-server 0.3.x and earlier | No. Please upgrade |
+| tup-mcp-server 0.4.x and earlier | No. Please upgrade |
 
 ## Reporting a vulnerability
 

@@ -48,8 +48,7 @@ try:
 except ImportError as exc:  # fail closed: never fall back to unsigned intents
     raise ImportError(
         "tup-mcp-server needs the package tup-trust for Ed25519 signatures and the audit "
-        "log. It is not on PyPI yet: install it from the tup-trust folder of this "
-        "repository first (pip install ./tup-trust)."
+        "log: pip install tup-trust (in a clone of the repository, pip install ./tup-trust)."
     ) from exc
 
 logger = logging.getLogger("tup-mcp-server.security")
