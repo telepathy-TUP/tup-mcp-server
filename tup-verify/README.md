@@ -7,7 +7,7 @@ It shares no code with TUP-MCP or tup-trust: it was written from [spec/FORMAT.md
 auditor, a partner or a customer can check a TUP-MCP audit log without installing TUP or trusting its code.
 The tests check that both implementations give the same verdict on the same files.
 
-**Status:** version 0.1.0, not on PyPI. Licensed under Apache-2.0.
+**Status:** version 0.1.1, on PyPI. Licensed under Apache-2.0.
 
 ## Install
 
@@ -15,8 +15,8 @@ Python 3.11 or later. There are three ways:
 
 ```bash
 python tup_verify.py selftest               # copy the file and run it, nothing to install
-pip install ./tup-verify                    # adds the command tup-verify
-pip install "./tup-verify[fast]"            # also installs cryptography, for faster Ed25519
+pip install tup-verify                      # adds the command tup-verify
+pip install "tup-verify[fast]"              # also installs cryptography, for faster Ed25519
 ```
 
 Without `cryptography` it uses its own pure-Python Ed25519 (RFC 8032). On this machine that takes about 2.6 ms
@@ -119,6 +119,7 @@ tup-verify comprueba registros de auditoría y mensajes firmados de TUP sin inst
 solo usa la biblioteca estándar de Python. Se escribió a partir de [spec/FORMAT.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md), sin
 compartir código con TUP-MCP ni con tup-trust.
 
+- Se instala con `pip install tup-verify`, o se copia el archivo y se corre con `python tup_verify.py`.
 - `tup-verify log audit.jsonl --key <clave del autor> --head <cabeza guardada aparte> --peers trusted_keys.json`
   comprueba la cadena, las firmas de cada registro, que no falte el final y la firma de cada mensaje guardado.
 - Sin `--key` o sin `--head`, el resultado es "VERIFIED IN PART" y el informe dice qué faltó.

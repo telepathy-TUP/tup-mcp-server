@@ -33,7 +33,7 @@ import re
 import sys
 from typing import Any, Optional
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 GENESIS = "GENESIS"
 MSG_DOMAIN = b"TUP-MSG-v1.2\x00"

@@ -3,6 +3,15 @@
 Notable changes to the packages in this repository. Versions follow [Semantic Versioning](https://semver.org/):
 before 1.0, a minor version may change behavior.
 
+## tup-verify 0.1.1 - 2026-12-05
+
+The verifier's code is the same as in 0.1.0.
+
+### Changed
+
+- Published from this repository, with signed provenance that points to a commit in it.
+- The README says how to install the package from PyPI. The README of 0.1.0 still said it was not on PyPI.
+
 ## [0.5.0] - 2026-12-05
 
 TUP-MCP is on PyPI: `pip install tup-mcp-server` also installs tup-trust, the security core. tup-trust 0.1.0 and
