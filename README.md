@@ -71,6 +71,7 @@ start the server and the relay from a clone.
 | `tup-trust/` | Security core, a package of its own: Ed25519 signer with pinned keys, anti-replay, revocation and rotation, signed hash-chained audit log |
 | `spec/` | [FORMAT.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/spec/FORMAT.md): the exact bytes of signed messages and audit logs, with test vectors |
 | `tup-verify/` | Independent verifier of messages and audit logs: one file, Python standard library only |
+| `examples/` | [two_agents.py](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/examples/two_agents.py): two agents and an impostor on one machine, in one command; its [README](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/examples/README.md) also shows how to connect two Claude Code sessions |
 
 ---
 
@@ -80,6 +81,12 @@ start the server and the relay from a clone.
 python -m venv .venv
 .venv\Scripts\python -m pip install tup-mcp-server   # also installs tup-trust, the security core
 ```
+
+To see it work before you set anything up, download
+[examples/two_agents.py](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/examples/two_agents.py) and run
+`python two_agents.py`. In about 15 seconds, two agents exchange a signed text and a file through a relay on your
+machine, and an impostor is turned away. [examples/README.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/examples/README.md)
+explains what it shows and how to connect two Claude Code sessions the same way.
 
 To work on the code, install from a clone instead:
 
@@ -389,7 +396,7 @@ cd ../tup-verify
 python -m pytest -q          # the independent verifier
 ```
 
-Measured on Windows 11 with Python 3.11.9: TUP-MCP 137 passed and 1 skipped (this system does not allow
+Measured on Windows 11 with Python 3.11.9: TUP-MCP 138 passed and 1 skipped (this system does not allow
 symbolic links); tup-trust 83 passed and 1 skipped (a POSIX file mode); tup-verify 32 passed.
 
 - `test_message_tools.py` — text and files end to end through the relay app, a file changed on the relay, cleanup after a failed message, refusals, registered tools and compact results
@@ -399,6 +406,7 @@ symbolic links); tup-trust 83 passed and 1 skipped (a POSIX file mode); tup-veri
 - `test_stream_listener.py` — the MCP server reconnects when the relay's stream goes silent, confirms what it processed and resumes after it, still reads a 0.4.0 relay, and with the real relay loses no message when its connection dies without notice (a proxy drops it)
 - `test_relay_persistence.py` — a real relay process killed and started again on the same folder: pending messages, a file and tokens survive, and a third relay on that folder refuses to start
 - `test_integration_processes.py` — real relay process + two `mcp_server.py` processes over stdio with the MCP client: a text and a 5 MB file, and an attacker
+- `test_example.py` — `examples/two_agents.py` runs from start to end and deletes its working folder
 - `test_mcp_tools.py`, `test_fallback_compatibility.py`, `test_intent_encoder.py` — tools, core math and state machine, encoder
 - `test_independent_verifier.py` — tup-verify accepts the logs TUP-MCP writes and catches an edited message
 
@@ -440,6 +448,12 @@ tup-relay                                            # relay en http://localhost
 ```
 
 Para trabajar en el código, instala desde un clon: `pip install -e ./tup-trust` y luego `pip install -e ".[dev]"`.
+
+Para verlo funcionar antes de configurar nada, baja
+[examples/two_agents.py](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/examples/two_agents.py) y corre
+`python two_agents.py`: en unos 15 segundos, dos agentes se mandan un texto y un archivo firmados a través de un
+relay en tu máquina, y un impostor queda fuera. [examples/README.md](https://github.com/telepathy-TUP/tup-mcp-server/blob/main/examples/README.md)
+explica lo que muestra y cómo conectar dos sesiones de Claude Code.
 
 El relay guarda los mensajes y archivos pendientes en `~/.tup-relay` (`TUP_RELAY_DATA_DIR`), así que un reinicio
 no los pierde. Habla HTTP sin cifrar: para usarlo entre máquinas, ponlo detrás de un proxy con TLS (Caddy o nginx)

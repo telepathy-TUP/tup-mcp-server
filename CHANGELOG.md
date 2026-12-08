@@ -3,6 +3,16 @@
 Notable changes to the packages in this repository. Versions follow [Semantic Versioning](https://semver.org/):
 before 1.0, a minor version may change behavior.
 
+## [Unreleased]
+
+### Added
+
+- `examples/two_agents.py`: in one command and about 15 seconds, two agents exchange a signed text and a 1 MB
+  file through a relay on your machine, an impostor is turned away twice, and both audit logs verify. It needs
+  only `pip install tup-mcp-server`. `examples/README.md` explains what it shows and how to connect two Claude
+  Code sessions the same way.
+- A test that runs the example.
+
 ## tup-verify 0.1.1 - 2026-12-05
 
 The verifier's code is the same as in 0.1.0.
